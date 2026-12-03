@@ -1,0 +1,23 @@
+# compose.research.yaml — Trabalho de Investigação (REST vs GraphQL): o compose.prod.yaml
+# (PostgreSQL 16 + Gunicorn com 3 processos + Nginx com gzip) com CPU e memória limitadas,
+# para as três variantes correrem sempre nas mesmas condições.
+#
+#   docker compose -f compose.prod.yaml -f compose.research.yaml up --build -d --wait
+#   docker compose -f compose.prod.yaml exec backend python manage.py migrate
+#   docker compose -f compose.prod.yaml exec backend python manage.py seed
+#   docker compose -f compose.prod.yaml exec backend python manage.py seed_big
+#
+# O k6 corre no portátil, fora dos contentores, contra http://localhost (ver research/README.md).
+services:
+  backend:
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
+  db:
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G

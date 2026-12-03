@@ -181,6 +181,9 @@ class Command(BaseCommand):
     def spread_dates(self):
         """O auto_now_add pôs tudo com a hora de agora: datas espalhadas por dois anos."""
         with connection.cursor() as cursor:
+            # TI: semente fixa para o random() do PostgreSQL, na mesma ligação: as mesmas
+            # datas em cada máquina, logo as mesmas encomendas em cada página medida.
+            cursor.execute("SELECT setseed(0.42)")
             cursor.execute(
                 "UPDATE shop_order SET created_at = now() - random() * interval '730 days' "
                 "WHERE customer_id IN (SELECT c.id FROM shop_customer c "
