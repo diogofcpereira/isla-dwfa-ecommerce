@@ -26,6 +26,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health, name="health"),
     path("api/v1/", include(router.urls)),
+    path("api/ti/", include("ti.urls")),  # Trabalho de Investigação: variantes B e C
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
     # Autenticação (Ficha 03)

@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "deliveries",  # M1 · recurso do Diogo
     "reviews",  # M1 · recurso do Filipe
     "testdrives",  # M1 · recurso do Rúben
+    "ti",  # Trabalho de Investigação: REST vs GraphQL (variantes B e C)
     # bibliotecas · third-party
     "corsheaders",  # Ficha 03 · Parte 3: CORS
     "rest_framework",
