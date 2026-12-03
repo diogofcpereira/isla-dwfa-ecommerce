@@ -1,5 +1,5 @@
 # shop/views.py
-from django.db.models import F, Prefetch, Sum
+from django.db.models import Prefetch
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
@@ -7,7 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .filters import CarFilter
-from .models import Brand, Car, Customer, Order, OrderItem, Payment
+from .models import Brand, Car, Customer, OrderItem, Payment
 from .permissions import (
     IsGestorOrReadOnly,
     IsItemOwnerOrGestor,
@@ -16,6 +16,7 @@ from .permissions import (
     IsProfileOwnerOrGestor,
     is_gestor,
 )
+from .queries import order_total, visible_orders
 from .serializers import (
     BrandSerializer,
     CarSerializer,
@@ -132,14 +133,12 @@ class OrderViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, IsOwnerOrGestor]
 
     def get_queryset(self):
-        qs = Order.objects.select_related("customer__user")
-        if not is_gestor(self.request.user):
-            # Camada 1: um cliente só "vê" as suas encomendas.
-            # As outras dão 404 — nem se confirma que existem.
-            qs = qs.filter(customer__user_id=self.request.user.id)
+        # Camada 1: um cliente só "vê" as suas encomendas (visible_orders).
+        # As outras dão 404 — nem se confirma que existem.
+        qs = visible_orders(self.request.user).select_related("customer__user")
         items = OrderItem.objects.select_related("car__brand").order_by("id")
-        line = F("items__quantity") * F("items__unit_price")
-        return qs.prefetch_related(Prefetch("items", queryset=items)).annotate(total=Sum(line))
+        # TI: o total numa subquery (só para as 20 da página), igual nas três variantes.
+        return qs.prefetch_related(Prefetch("items", queryset=items)).annotate(total=order_total())
 
     def perform_create(self, serializer):
         # O dono vem sempre do utilizador autenticado, nunca do JSON enviado.

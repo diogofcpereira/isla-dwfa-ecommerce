@@ -98,6 +98,9 @@ class Order(models.Model):
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["customer", "status"], name="ix_order_customer_status"),
+            # TI: a lista de encomendas ordena por -created_at; sem índice, o PostgreSQL junta
+            # e ordena as 50 000 encomendas para ficar com 20 (igual nas três variantes).
+            models.Index(fields=["-created_at"], name="ix_order_created_desc"),
         ]
 
     def __str__(self):
