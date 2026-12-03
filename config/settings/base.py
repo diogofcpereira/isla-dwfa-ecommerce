@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "django_filters",
     "drf_spectacular",
+    "strawberry_django",  # TI: variante C (GraphQL)
     "rest_framework_simplejwt.token_blacklist",  # Ficha 03 · Parte 1: blacklist
 ]
 

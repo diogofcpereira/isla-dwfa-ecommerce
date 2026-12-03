@@ -16,6 +16,7 @@ dependencies = [
     "factory-boy>=3.3",
     "gunicorn>=23.0",
     "psycopg[binary]>=3.2",
+    "strawberry-graphql-django>=0.99.0",
 ]
 
 [dependency-groups]
