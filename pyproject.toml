@@ -26,6 +26,9 @@ dev = [
     "pytest-django>=4.9",
     "ruff>=0.9",
 ]
+research = [
+    "matplotlib>=3.11.2",
+]
 
 [tool.ruff]
 line-length = 100
@@ -54,6 +57,8 @@ omit = [
     "config/settings/prod.py",
     # Ficha 06: o script de medição é uma ferramenta de linha de comandos, não a aplicação.
     "scripts/*",
+    # TI: os scripts de medição e de análise correm fora da aplicação (k6, matplotlib).
+    "research/*",
 ]
 
 [tool.coverage.report]
