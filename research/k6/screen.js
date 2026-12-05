@@ -39,7 +39,7 @@ export const options = {
       vus: VUS,
       duration: DURATION,
       startTime: WARMUP,
-      gracefulStop: '10s',
+      gracefulStop: '90s',
     },
   },
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
