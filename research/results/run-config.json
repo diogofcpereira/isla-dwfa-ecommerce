@@ -1,0 +1,14 @@
+{
+ "variants": [
+  "A",
+  "B",
+  "C"
+ ],
+ "reps": 5,
+ "base_url": "http://localhost",
+ "vus": 50,
+ "warmup": "15s",
+ "duration": "60s",
+ "page": 50,
+ "pause": 5
+}

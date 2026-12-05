@@ -1,0 +1,4 @@
+variant,runs,bytes_per_screen,requests_per_screen,p50_ms_mean,p95_ms_mean,p95_ms_sd,screens_per_s
+A,5,12797,21.0,21761.2,25802.3,645.9,1.8
+B,5,1756,1.0,1985.4,2367.3,77.2,19.6
+C,5,1697,1.0,1883.8,2285.8,82.4,20.6
