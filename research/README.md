@@ -26,11 +26,11 @@ Requisitos: Docker Compose v2, [uv](https://docs.astral.sh/uv/) e o
 ```sh
 cp .env.example .env
 uv sync --group research
-uv run --group research python research/reproduce.py --reps 5     # rascunho: ≈ 25 min
+uv run --group research python research/reproduce.py --reps 5     # rascunho: ≈ 21 min
 ```
 
 O `reproduce.py` levanta o `compose.prod.yaml` com os limites do `compose.research.yaml`,
-carrega os dados (`migrate`, `seed`, `seed_big`: 50 030 encomendas, semente fixa), corre o k6
+carrega os dados (`migrate`, `seed`, `seed_big`: 50 031 encomendas, semente fixa), corre o k6
 nas variantes intercaladas (`run.py`), escreve os CSV (`analysis.py`) e faz as figuras a partir
 dos CSV (`figures.py`). Ensaio rápido (≈ 1 min):
 `… reproduce.py --reps 1 --vus 5 --warmup 3s --duration 10s`. Só refazer CSV e figuras:
@@ -53,30 +53,29 @@ Os resultados ficam em `research/results/`: `raw/*.json` (o resumo de cada execu
 
 ## O PDF (`paper/`)
 
-O artigo está em LaTeX (template IEEE), em `paper/`. As tabelas e os números do texto são
-gerados a partir dos CSV, nunca copiados à mão:
+O artigo foi escrito no Murfy (editor de LaTeX online), na template IEEE. O PDF entregue está em
+`paper/TI-Rascunho-Pereira-Cardoso-Afonso.pdf`. As tabelas e os números do texto saem dos CSV:
 
 ```sh
 uv run python research/queries.py     # queries SQL por ecrã → results/queries.csv
 uv run python research/tables.py      # CSV → paper/generated/ (Tabelas I e II, numeros.tex)
-cd paper && latexmk -pdf main.tex     # → paper/main.pdf
 ```
 
-No Ubuntu: `sudo apt-get install -y texlive-latex-extra texlive-publishers
-texlive-lang-portuguese latexmk`.
+No artigo, os números do texto são os de `paper/generated/numeros.tex`, as Tabelas I e II têm os
+valores de `tab_pre.tex` e `tab_variantes.tex`, e as figuras são as de `research/results/`.
 
 ## A máquina e o tempo
 
-Preencher antes de cada medição que entra no artigo:
+Medição do rascunho (05/12/2026):
 
 | | |
 |---|---|
-| Máquina | (modelo, CPU, núcleos — `nproc`, RAM — `free -h`, Ubuntu — `lsb_release -d`) |
-| Docker | (versão do Docker Engine e do Compose) |
+| Máquina | Portátil com Intel Core i7-12650H, 16 threads (`nproc`), 7,6 GiB de RAM no WSL2, Ubuntu 24.04.5 LTS |
+| Docker | Docker Engine 29.10.1, Compose v5.8.1 |
 | Limites | backend 2 CPU / 1 GB, db 1 CPU / 1 GB (`compose.research.yaml`) |
-| k6 | (versão), no mesmo portátil, fora dos contentores |
-| Execução | (data, N, tempo total do `reproduce.py`) |
-| Versões | Python 3.13, Django 5.2, DRF, strawberry-graphql-django, PostgreSQL 16, Gunicorn, Nginx (ver `uv.lock` e `compose.prod.yaml`) |
+| k6 | v2.4.0, na mesma máquina, fora dos contentores |
+| Execução | 05/12/2026, N = 5 por variante (A, B, C), 50 VUs, 15 s + 60 s, intercaladas; `reproduce.py` em 21,1 min |
+| Versões | Python 3.13, Django 5.2.18, DRF 3.18.3, strawberry-graphql-django 0.99.0, PostgreSQL 16, Gunicorn 27.0.1, Nginx 1.30 |
 | Outras aplicações | fechadas; portátil ligado à corrente |
 
 ## Declaração de IA
