@@ -48,8 +48,22 @@ desenvolvimento, `uv run python scripts/measure.py http://localhost:8000/api/v1/
 `research/results/pre-*.txt`.
 
 Os resultados ficam em `research/results/`: `raw/*.json` (o resumo de cada execução do k6),
-`runs.csv`, `summary.csv`, `compare.csv`, `summary.md`, `fig_bytes.png` e
+`runs.csv`, `summary.csv`, `compare.csv`, `summary.md`, `queries.csv`, `fig_bytes.png` e
 `fig_p95.png`.
+
+## O PDF (`paper/`)
+
+O artigo está em LaTeX (template IEEE), em `paper/`. As tabelas e os números do texto são
+gerados a partir dos CSV, nunca copiados à mão:
+
+```sh
+uv run python research/queries.py     # queries SQL por ecrã → results/queries.csv
+uv run python research/tables.py      # CSV → paper/generated/ (Tabelas I e II, numeros.tex)
+cd paper && latexmk -pdf main.tex     # → paper/main.pdf
+```
+
+No Ubuntu: `sudo apt-get install -y texlive-latex-extra texlive-publishers
+texlive-lang-portuguese latexmk`.
 
 ## A máquina e o tempo
 
