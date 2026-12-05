@@ -54,7 +54,7 @@ Os resultados ficam em `research/results/`: `raw/*.json` (o resumo de cada execu
 ## O PDF (`paper/`)
 
 O artigo foi escrito no Murfy (editor de LaTeX online), na template IEEE. O PDF entregue está em
-`paper/TI-Rascunho-Pereira-Cardoso-Afonso.pdf`. As tabelas e os números do texto saem dos CSV:
+`paper/DWFSA_RascunhoTI_Diogo_Filipe_Rúben.pdf`. As tabelas e os números do texto saem dos CSV:
 
 ```sh
 uv run python research/queries.py     # queries SQL por ecrã → results/queries.csv
