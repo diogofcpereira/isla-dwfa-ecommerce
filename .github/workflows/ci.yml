@@ -131,6 +131,17 @@ jobs:
           set -e
           $COMPOSE exec -T worker celery -A config inspect ping | grep -q pong
           $COMPOSE logs --no-log-prefix backend | grep '"event": "request"' | tail -1 | python3 -m json.tool
+      # M3 (extra): o painel. O Prometheus lê a API, as regras são válidas e o Grafana tem o
+      # painel do repositório; e o /metrics não se vê de fora (o Nginx devolve a SPA).
+      - name: Prometheus e Grafana
+        run: |
+          set -e
+          $COMPOSE --profile monitoring up -d --wait
+          $COMPOSE exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+          sleep 10
+          curl -fsS 'http://localhost:9090/api/v1/query?query=up' | grep -q '"1"\]'
+          curl -fsS http://localhost:3000/api/dashboards/uid/drivenow | grep -q '"title":"DriveNow"'
+          curl -fsS http://localhost/metrics | grep -q '<div id="app"></div>'
       # M2 (extra · e2e): o percurso de um utilizador num Chromium a sério, contra estes
       # contentores (a SPA servida pelo Nginx, a API, a base de dados e o seed).
       - uses: actions/setup-node@v4
@@ -174,4 +185,4 @@ jobs:
         run: $COMPOSE logs --no-color
       - name: Desligar
         if: always()
-        run: $COMPOSE down -v
+        run: $COMPOSE --profile monitoring down -v

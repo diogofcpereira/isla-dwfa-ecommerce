@@ -1,0 +1,44 @@
+# monitoring/alerts.yml — quando é que alguém tem de ir ver. Quatro alertas, cada um com uma ação;
+# um alerta a que ninguém responde é ruído. Vêem-se no painel e em http://localhost:9090/alerts
+# (num deploy a sério, um Alertmanager enviava-os por email ou para o Slack).
+groups:
+  - name: drivenow
+    rules:
+      - alert: ApiEmBaixo
+        expr: up{job="drivenow"} == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: "A API não responde ao Prometheus."
+          action: "docker compose -f compose.prod.yaml ps e logs backend"
+
+      - alert: RecibosParados
+        # A tarefa repete-se sozinha 3 vezes; se ao fim de um minuto há recibos por enviar, o
+        # worker está parado ou o servidor de email não responde.
+        expr: drivenow_receipts_pending > 0
+        for: 30s
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} recibos por enviar há mais de 1 minuto."
+          action: "docker compose -f compose.prod.yaml logs worker"
+
+      - alert: ErrosDaApi
+        # Só 5xx: um 404 ou um 409 é a API a funcionar.
+        expr: |
+          sum(rate(drivenow_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(drivenow_http_requests_total[5m])) > 0.05
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Mais de 5% dos pedidos acabam em erro 5xx."
+          action: "procurar \"level\": \"ERROR\" nos logs do backend"
+
+      - alert: ApiLenta
+        expr: |
+          histogram_quantile(0.95, sum by (le, view) (
+            rate(drivenow_http_request_duration_seconds_bucket[5m]))) > 0.5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 de {{ $labels.view }} acima de 500 ms."
+          action: "ver db_queries e db_ms dessa view nos logs, e o plano da query"

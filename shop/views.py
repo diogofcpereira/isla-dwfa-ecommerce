@@ -9,6 +9,8 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from core.metrics import record_payment
+
 from .filters import CarFilter, OrderFilter
 from .models import Brand, Car, Customer, OrderItem, Payment
 from .permissions import (
@@ -172,6 +174,8 @@ class OrderViewSet(viewsets.ModelViewSet):
         body = PaySerializer(data=request.data)
         body.is_valid(raise_exception=True)
         pay_order(order, body.validated_data["method"])
+        # M3 (Rúben): a métrica de negócio, também só depois do commit.
+        transaction.on_commit(partial(record_payment, Payment.objects.get(order=order)))
         # M3: o recibo segue por email, noutro processo (o worker) e só depois do commit. A
         # resposta não espera pelo servidor de email.
         transaction.on_commit(partial(enqueue_receipt, order.pk))

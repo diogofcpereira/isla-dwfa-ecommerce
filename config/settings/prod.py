@@ -22,6 +22,9 @@ HTTPS = env.bool("DJANGO_HTTPS", default=True)  # M2: False só no compose local
 SECURE_SSL_REDIRECT = HTTPS  # HTTP → HTTPS
 SESSION_COOKIE_SECURE = HTTPS  # cookie de sessão só viaja por HTTPS
 CSRF_COOKIE_SECURE = HTTPS  # cookie CSRF só viaja por HTTPS
+# M3: o health check e o Prometheus falam com o Gunicorn por HTTP, dentro da rede do Compose.
+# Sem isto, com HTTPS ligado, recebiam um redirect e o contentor ficava "unhealthy".
+SECURE_REDIRECT_EXEMPT = [r"^api/health/$", r"^metrics$"]
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30 if HTTPS else 0  # HSTS: só HTTPS durante 30 dias
 SECURE_HSTS_INCLUDE_SUBDOMAINS = HTTPS  # ... também nos subdomínios
 SECURE_HSTS_PRELOAD = HTTPS  # Ficha 03 · Parte 3: resolve o aviso security.W021

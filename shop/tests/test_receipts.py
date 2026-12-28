@@ -78,9 +78,10 @@ def test_pay_enqueues_the_receipt_only_after_the_commit(order, django_capture_on
         r = pay(order)
     assert r.status_code == 200 and r.json()["status"] == "paid"
     assert r.json()["receipt_sent_at"] is None
-    assert len(callbacks) == 1 and len(mail.outbox) == 0  # nada saiu antes do commit
+    assert len(mail.outbox) == 0  # nada saiu antes do commit
 
-    callbacks[0]()  # "o commit aconteceu": agora a tarefa corre
+    for callback in callbacks:  # "o commit aconteceu": agora a tarefa corre
+        callback()
     assert len(mail.outbox) == 1
     r = as_(order.customer.user).get(f"/api/v1/orders/{order.id}/")
     assert r.json()["receipt_sent_at"] is not None
