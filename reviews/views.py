@@ -2,7 +2,7 @@
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -15,6 +15,7 @@ from shop.permissions import IsGestor, is_gestor
 from .models import Review
 from .permissions import IsReviewAuthorOrGestor
 from .serializers import ModerationSerializer, ReviewSerializer
+from .services import moderate_review
 
 
 class ReviewViewSet(viewsets.ModelViewSet):
@@ -63,12 +64,17 @@ class ReviewViewSet(viewsets.ModelViewSet):
         else:
             serializer.save(status=Review.Status.PENDING)
 
-    @extend_schema(request=ModerationSerializer, responses=ReviewSerializer)
+    @extend_schema(
+        request=ModerationSerializer,
+        responses={
+            200: ReviewSerializer,
+            409: OpenApiResponse(description="O autor alterou a avaliação depois de ela ser lida."),
+        },
+    )
     @action(detail=True, methods=["post"], permission_classes=[IsGestor])
     def moderate(self, request, pk=None):
-        review = self.get_object()
         body = ModerationSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        review.status = body.validated_data["status"]
-        review.save(update_fields=["status", "updated_at"])
-        return Response(self.get_serializer(review).data)
+        data = body.validated_data
+        moderate_review(self.get_object(), data["status"], seen=data.get("updated_at"))
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)

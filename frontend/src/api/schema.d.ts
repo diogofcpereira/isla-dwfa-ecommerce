@@ -878,6 +878,11 @@ export interface components {
         /** @description Corpo de POST /reviews/{id}/moderate/. */
         ModerationRequest: {
             status: components["schemas"]["ModerationStatusEnum"];
+            /**
+             * Format: date-time
+             * @description O updated_at da versão lida. Se a avaliação mudou entretanto: 409.
+             */
+            updated_at?: string;
         };
         /**
          * @description * `approved` - approved
@@ -1147,6 +1152,8 @@ export interface components {
             readonly status_display: string;
             /** Format: date-time */
             readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         ReviewRequest: {
             car: number;
@@ -2699,6 +2706,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Review"];
                 };
+            };
+            /** @description O autor alterou a avaliação depois de ela ser lida. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

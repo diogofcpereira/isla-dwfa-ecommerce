@@ -1,7 +1,9 @@
 <!-- views/ReviewModerationView.vue — só gestores (meta.requiresGestor): moderar avaliações.
      Aprovar/ocultar: POST /reviews/{id}/moderate/. Corrigir o comentário: PATCH — e, desde a
      correção do M2, o estado mantém-se (só a edição do autor volta a "pendente").
-     O filtro de estado vive no URL (?status=pending é o que abre por omissão). -->
+     O filtro de estado e a página vivem no URL (?status=pending é o que abre por omissão).
+     M3: cada decisão leva a versão que o gestor leu; se o autor a mudou entretanto, a API
+     responde 409 e o ecrã oferece o texto atual. -->
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -12,6 +14,8 @@ import StatusBadge, { type Tone } from '@/components/StatusBadge.vue'
 import { useFetch } from '@/composables/useFetch'
 import type { Review, ReviewStatus } from '@/types'
 import { stars } from '@/utils/format'
+
+const PAGE_SIZE = 20
 
 const LABEL: Record<ReviewStatus, string> = {
   pending: 'Pendentes',
@@ -28,16 +32,36 @@ function isStatus(value: unknown): value is ReviewStatus {
 }
 const statusFilter = computed({
   get: (): ReviewStatus => (isStatus(route.query.status) ? route.query.status : 'pending'),
-  set: (value: ReviewStatus) => void router.push({ query: { ...route.query, status: value } }),
+  set: (value: ReviewStatus) => void router.push({ query: { status: value } }), // e página 1
+})
+const page = computed(() => {
+  const n = Number(route.query.page)
+  return Number.isInteger(n) && n > 0 ? n : 1
 })
 
 const { data, status, error, reload } = useFetch(() =>
-  unwrap(api.GET('/api/v1/reviews/', { params: { query: { status: statusFilter.value } } })),
+  unwrap(
+    api.GET('/api/v1/reviews/', {
+      params: { query: { status: statusFilter.value, page: page.value } },
+    }),
+  ),
 )
 const reviews = computed(() => data.value?.results ?? [])
+const pages = computed(() => Math.max(1, Math.ceil((data.value?.count ?? 0) / PAGE_SIZE)))
+
+function goTo(n: number) {
+  void router.push({ query: { ...route.query, page: n > 1 ? String(n) : undefined } })
+}
+function next() {
+  // Moderar tira avaliações deste estado e as da página seguinte sobem um lugar: avançar
+  // saltava essas. Se já se decidiu alguma, volta-se a pedir esta mesma página.
+  if (reviews.value.some((r) => r.status !== statusFilter.value)) void reload()
+  else goTo(page.value + 1)
+}
 
 const busy = ref<number | null>(null)
 const rowError = reactive<Record<number, string | null>>({})
+const outdated = reactive<Record<number, boolean>>({}) // o autor mudou-a depois de carregar a lista
 const editing = ref<number | null>(null)
 const draft = ref('')
 
@@ -59,14 +83,27 @@ async function moderate(review: Review, next: 'approved' | 'hidden') {
       await unwrap(
         api.POST('/api/v1/reviews/{id}/moderate/', {
           params: { path: { id: review.id } },
-          body: { status: next },
+          body: { status: next, updated_at: review.updated_at }, // a versão que está no ecrã
         }),
       ),
     )
   } catch (e) {
-    rowError[review.id] = errorMessage(e)
+    rowError[review.id] = errorMessage(e) // 403: já não é gestor; 409: o texto mudou
+    outdated[review.id] = e instanceof ApiError && e.status === 409
   } finally {
     busy.value = null
+  }
+}
+
+/** Depois de um 409: troca a linha pela versão atual, para o gestor ler e decidir. */
+async function refresh(review: Review) {
+  try {
+    const params = { params: { path: { id: review.id } } }
+    replace(await unwrap(api.GET('/api/v1/reviews/{id}/', params)))
+    rowError[review.id] = null
+    outdated[review.id] = false
+  } catch (e) {
+    rowError[review.id] = errorMessage(e) // 404: o autor apagou-a
   }
 }
 
@@ -155,8 +192,19 @@ async function saveComment(review: Review) {
             <button type="button" @click="startEdit(r)">Corrigir comentário</button>
           </div>
         </template>
-        <p v-if="rowError[r.id]" role="alert" class="field-error">{{ rowError[r.id] }}</p>
+        <p v-if="rowError[r.id]" role="alert" class="field-error">
+          {{ rowError[r.id] }}
+          <button v-if="outdated[r.id]" type="button" @click="refresh(r)">
+            Ver a versão atual
+          </button>
+        </p>
       </article>
+
+      <nav v-if="pages > 1" class="pager" aria-label="Páginas">
+        <button type="button" :disabled="!data?.previous" @click="goTo(page - 1)">Anterior</button>
+        <span>Página {{ page }} de {{ pages }}</span>
+        <button type="button" :disabled="!data?.next" @click="next">Seguinte</button>
+      </nav>
     </AsyncState>
   </section>
 </template>
@@ -197,6 +245,12 @@ label {
 .muted {
   color: #666;
   font-size: 0.9rem;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
 }
 .field-error {
   margin: 0;

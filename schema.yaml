@@ -1848,6 +1848,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Review'
           description: ''
+        '409':
+          description: O autor alterou a avaliação depois de ela ser lida.
   /api/v1/tasks/{task_id}/:
     get:
       operationId: tasks_retrieve
@@ -2385,6 +2387,11 @@ components:
       properties:
         status:
           $ref: '#/components/schemas/ModerationStatusEnum'
+        updated_at:
+          type: string
+          format: date-time
+          description: 'O updated_at da versão lida. Se a avaliação mudou entretanto:
+            409.'
       required:
       - status
     ModerationStatusEnum:
@@ -2925,6 +2932,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
       required:
       - car
       - car_name
@@ -2934,6 +2945,7 @@ components:
       - rating
       - status
       - status_display
+      - updated_at
     ReviewRequest:
       type: object
       properties:
