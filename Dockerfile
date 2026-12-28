@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Dockerfile — a imagem de produção da API (Django + Gunicorn), em duas fases.
+# Dockerfile — a imagem de produção da API (Django + Gunicorn) e do worker (Celery), em duas fases.
 # Fase 1 (build): instala as dependências com o uv e recolhe os ficheiros estáticos.
 # Fase 2 (runtime): só o Python, o .venv e o código — sem uv, sem cache, sem ferramentas.
 
@@ -58,7 +58,9 @@ USER app
 
 EXPOSE 8000
 
-# Ao arrancar: copia os estáticos para o volume partilhado com o Nginx (fica sempre
-# atualizado depois de um rebuild) e arranca o Gunicorn. As migrações correm-se à mão:
-#   docker compose -f compose.prod.yaml exec backend python manage.py migrate
-CMD ["sh", "-c", "python manage.py collectstatic --noinput -v 0 && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile - --error-logfile -"]
+# Ao arrancar, por esta ordem: aplica as migrações (M3), copia os estáticos para o volume
+# partilhado com o Nginx e passa o lugar ao Gunicorn. Se uma migração falhar, o contentor pára
+# e o Gunicorn nunca serve código novo sobre tabelas antigas. O worker usa esta mesma imagem
+# com outro comando (compose.prod.yaml), por isso as migrações correm só num sítio.
+# Sem --access-logfile: a linha de cada pedido, em JSON, é a do core/middleware.py.
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py collectstatic --noinput -v 0 && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --error-logfile - --no-control-socket"]

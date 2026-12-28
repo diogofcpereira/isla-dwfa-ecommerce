@@ -2,19 +2,27 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { json, loginAs, page, problem400, requestAt, stubFetch, testRouter } from '@/test/helpers'
-import type { Order, Review } from '@/types'
+import {
+  json,
+  loginAs,
+  page,
+  problem400,
+  requestAt,
+  stubFetch,
+  testOrder,
+  testRouter,
+} from '@/test/helpers'
+import type { Review } from '@/types'
 import ReviewsView from '@/views/ReviewsView.vue'
 
 const me = { id: 7, user: 2, username: 'ana', email: 'ana@example.com', phone: '', address: '' }
-const paid: Order = {
+const paid = testOrder({
   id: 3,
   customer: 7,
   status: 'paid',
-  created_at: '2026-11-20T10:00:00Z',
   items: [{ id: 4, car: 13, car_name: 'Toyota Yaris', quantity: 1, unit_price: '21000.00' }],
   total: '21000.00',
-}
+})
 const mine: Review = {
   id: 9,
   car: 13,

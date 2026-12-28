@@ -95,6 +95,26 @@ Diogo é `deliveries/tests/test_ficha06_performance.py`.
   `docs/ficha-06/test-drives-depois.txt`, com o mesmo comando e os mesmos dados. O teste é
   `testdrives/tests/test_ficha06_performance.py`.
 
+## Correção do M3: `GET /api/v1/orders/`
+
+O endpoint mais lento da medição de base ficou por tratar na ficha e foi corrigido no M3 (Diogo).
+
+| Passo | Queries | ms na BD | Mediana | p95 | O que mudou |
+|---|---|---|---|---|---|
+| Antes | 5 | 199.4 | 218.7 | 272.3 | `annotate(Sum(...))`: `JOIN` com as linhas e `GROUP BY` das 50 000 encomendas em cada página |
+| Total numa subquery | 5 | 37.1 | 56.1 | 67.7 | O total só se calcula para as 20 encomendas da página (`shop/queries.py`) |
+| Mais o índice em `-created_at` | 5 | 9.5 | 30.0 | 34.5 | As 20 mais recentes leem-se pelo índice, sem ordenar as 50 000 (`shop/migrations/0003_order_created_at_index.py`) |
+
+- **Porque o número de queries não mudou:** não havia N+1. Eram 5 queries, uma delas lenta; a
+  tabela do Passo 4 da ficha manda olhar para o plano e não para o `select_related`.
+- **Porque o índice sozinho não chegava:** com o `GROUP BY`, o PostgreSQL tinha de agrupar todas
+  as encomendas antes de poder ordenar, e o índice não era usado. Foi preciso tirar primeiro o
+  `GROUP BY`.
+- **O que sobra:** o `COUNT(*)` da paginação, que lê a tabela inteira (cerca de 5 ms).
+- **As medições:** `docs/ficha-06/orders-antes.txt`, `orders-subquery.txt` e `orders-depois.txt`,
+  com o mesmo comando e os mesmos dados. O teste é `shop/tests/test_orders_performance.py`:
+  conta as queries com 5 e com 20 encomendas e falha se o `JOIN` com as linhas voltar.
+
 ## Parte 3 — opção B: um log estruturado
 
 Escolhemos a **opção B**: os eventos das entregas em log estruturado (`deliveries/events.py`),

@@ -126,6 +126,8 @@ class Command(BaseCommand):
         order = create_order(customer, lines)
         if status in (Order.Status.PAID, Order.Status.DELIVERED):
             pay_order(order, random.choice(Payment.Method.values))
+            # M3: o seed não envia emails; dá os recibos de demonstração como já enviados.
+            Payment.objects.filter(order=order).update(receipt_sent_at=timezone.now())
         if status == Order.Status.PAID and random.random() < 0.5:
             # Metade das pagas já tem a entrega marcada; algumas já saíram do stand.
             delivery = self.delivery(order, days=random.randint(1, 14))

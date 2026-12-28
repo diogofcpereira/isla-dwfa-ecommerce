@@ -13,10 +13,11 @@ import {
   page,
   problem400,
   stubFetch,
+  testOrder,
   testRouter,
 } from '@/test/helpers'
 import App from '@/App.vue'
-import type { Car, Delivery, Order } from '@/types'
+import type { Car, Delivery } from '@/types'
 import CarsView from '@/views/CarsView.vue'
 import DeliveriesView from '@/views/DeliveriesView.vue'
 import LoginView from '@/views/LoginView.vue'
@@ -39,14 +40,7 @@ const golf: Car = {
   is_active: true,
   created_at: '2026-11-20T10:00:00Z',
 }
-const paid: Order = {
-  id: 12,
-  customer: 1,
-  status: 'paid',
-  created_at: '2026-11-20T10:00:00Z',
-  items: [{ id: 1, car: 1, car_name: 'Volkswagen Golf', quantity: 1, unit_price: '32500.00' }],
-  total: '32500.00',
-}
+const paid = testOrder({ status: 'paid' })
 
 const late: Delivery = {
   id: 5,

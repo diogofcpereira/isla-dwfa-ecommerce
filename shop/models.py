@@ -98,6 +98,9 @@ class Order(models.Model):
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["customer", "status"], name="ix_order_customer_status"),
+            # M3: a lista ordena por -created_at; sem índice, o PostgreSQL ordenava as 50 000
+            # encomendas para ficar com 20 (docs/ficha-06.md).
+            models.Index(fields=["-created_at"], name="ix_order_created_desc"),
         ]
 
     def __str__(self):
@@ -141,6 +144,9 @@ class Payment(models.Model):
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     paid_at = models.DateTimeField(auto_now_add=True)
     gateway_response = models.JSONField(default=dict, blank=True)
+    # M3: quando saiu o recibo por email (null: ainda não saiu). É esta coluna que torna a
+    # tarefa idempotente: se a mesma mensagem chegar duas vezes, a segunda não envia nada.
+    receipt_sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

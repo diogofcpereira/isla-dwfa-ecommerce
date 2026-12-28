@@ -2,18 +2,19 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { json, loginAs, page, problem400, requestAt, stubFetch, testRouter } from '@/test/helpers'
-import type { Order } from '@/types'
+import {
+  json,
+  loginAs,
+  page,
+  problem400,
+  requestAt,
+  stubFetch,
+  testOrder,
+  testRouter,
+} from '@/test/helpers'
 import NewDeliveryView from '@/views/NewDeliveryView.vue'
 
-const paid: Order = {
-  id: 12,
-  customer: 1,
-  status: 'paid',
-  created_at: '2026-11-20T10:00:00Z',
-  items: [{ id: 1, car: 1, car_name: 'Volkswagen Golf', quantity: 1, unit_price: '32500.00' }],
-  total: '32500.00',
-}
+const paid = testOrder({ status: 'paid' })
 
 async function mountForm() {
   loginAs('gestor', ['gestores'])

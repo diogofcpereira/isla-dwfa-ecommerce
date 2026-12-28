@@ -146,10 +146,14 @@ class OrderSerializer(serializers.ModelSerializer):
     # Na criação, as linhas vêm no mesmo pedido; depois só se leem.
     items = OrderLineSerializer(many=True, allow_empty=False)
     total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    # M3: null enquanto não houver pagamento ou o worker não tiver enviado o recibo.
+    receipt_sent_at = serializers.DateTimeField(
+        source="payment.receipt_sent_at", read_only=True, allow_null=True
+    )
 
     class Meta:
         model = Order
-        fields = ["id", "customer", "status", "created_at", "items", "total"]
+        fields = ["id", "customer", "status", "created_at", "items", "total", "receipt_sent_at"]
         # Tudo o que é o servidor a decidir:
         # - customer: vem do utilizador autenticado (OrderViewSet.perform_create);
         # - status: só muda através de ações como /pay/;
