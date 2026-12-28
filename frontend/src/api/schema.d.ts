@@ -420,6 +420,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{id}/receipt/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Volta a pôr o recibo na fila (ex.: o Redis estava em baixo quando se pagou). */
+        post: operations["v1_orders_receipt_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/": {
         parameters: {
             query?: never;
@@ -809,6 +826,8 @@ export interface components {
             items: components["schemas"]["OrderLine"][];
             /** Format: decimal */
             readonly total: string;
+            /** Format: date-time */
+            readonly receipt_sent_at: string | null;
         };
         OrderItem: {
             readonly id: number;
@@ -2210,6 +2229,35 @@ export interface operations {
                 };
             };
             /** @description A encomenda já não está pendente ou não tem linhas. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_orders_receipt_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this order. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Ainda não foi paga, ou o recibo já foi enviado. */
             409: {
                 headers: {
                     [name: string]: unknown;

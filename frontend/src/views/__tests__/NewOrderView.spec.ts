@@ -3,8 +3,17 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { json, loginAs, page, problem400, requestAt, stubFetch, testRouter } from '@/test/helpers'
-import type { Car, Order } from '@/types'
+import {
+  json,
+  loginAs,
+  page,
+  problem400,
+  requestAt,
+  stubFetch,
+  testOrder,
+  testRouter,
+} from '@/test/helpers'
+import type { Car } from '@/types'
 import NewOrderView from '@/views/NewOrderView.vue'
 
 const car = (id: number, model: string): Car => ({
@@ -86,14 +95,12 @@ describe('NewOrderView', () => {
   })
 
   it('com sucesso vai para /orders com a encomenda nova', async () => {
-    const created: Order = {
+    const created = testOrder({
       id: 31,
-      customer: 1,
       status: 'pending',
-      created_at: '2026-11-20T10:00:00Z',
       items: [{ id: 50, car: 1, car_name: 'Volkswagen Golf', quantity: 1, unit_price: '20000.00' }],
       total: '20000.00',
-    }
+    })
     stubFetch(json(page([car(1, 'Golf')])), json(created, 201))
     const { wrapper, router } = await mountForm('/orders/new?car=1')
 

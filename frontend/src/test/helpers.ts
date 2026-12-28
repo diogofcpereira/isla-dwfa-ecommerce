@@ -5,7 +5,7 @@ import { vi } from 'vitest'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 
 import { useAuth } from '@/stores/auth'
-import type { Me } from '@/types'
+import type { Me, Order } from '@/types'
 
 /** Uma resposta JSON falsa, como a API a daria. */
 export const json = (body: unknown, status = 200) =>
@@ -20,6 +20,21 @@ export const page = <T>(results: T[], count = results.length) => ({
   next: null,
   previous: null,
   results,
+})
+
+/**
+ * Uma encomenda pendente de um Golf, com as diferenças que o teste quer. Num só sítio: um campo
+ * novo na API muda-se aqui e não em cada spec.
+ */
+export const testOrder = (change: Partial<Order> = {}): Order => ({
+  id: 12,
+  customer: 1,
+  status: 'pending',
+  created_at: '2026-11-20T10:00:00Z',
+  items: [{ id: 1, car: 1, car_name: 'Volkswagen Golf', quantity: 1, unit_price: '32500.00' }],
+  total: '32500.00',
+  receipt_sent_at: null,
+  ...change,
 })
 
 /** Um Problem Details 400 com erros por campo, como o core/exceptions.py do M1 o devolve. */

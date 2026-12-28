@@ -1,5 +1,6 @@
 <!-- views/OrdersView.vue — "as minhas encomendas" (o gestor vê todas): pagar ou apagar as
-     pendentes. O estado e a página vivem no URL (?status=pending&page=2). -->
+     pendentes. O estado e a página vivem no URL (?status=pending&page=2).
+     M3: depois de pagar, o recibo sai por email no worker; o ecrã pergunta à API até sair. -->
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -8,6 +9,7 @@ import { ApiError, api, errorMessage, unwrap } from '@/api/client'
 import AsyncState from '@/components/AsyncState.vue'
 import StatusBadge, { type Tone } from '@/components/StatusBadge.vue'
 import { useFetch } from '@/composables/useFetch'
+import { usePolling } from '@/composables/usePolling'
 import { useAuth } from '@/stores/auth'
 import type { Order, OrderStatus, PaymentMethod } from '@/types'
 import { dateTime, money } from '@/utils/format'
@@ -85,12 +87,49 @@ async function pay(order: Order) {
     )
     replace(paid)
     notice.value = `Encomenda #${order.id} paga (${money(paid.total)}).`
+    void followReceipt(paid)
   } catch (e) {
     // 409: outra janela já a pagou; 400: método inválido. A mensagem vem da API.
     rowError[order.id] =
       e instanceof ApiError && e.status === 400 ? (e.field('method') ?? e.detail) : errorMessage(e)
   } finally {
     busy.value = null
+  }
+}
+
+// ---- o recibo (M3): a API responde logo ao pagamento e o worker envia o email a seguir ----
+const RECEIPT_TRIES = 10 // × 1,5 s: ao fim de 15 s o ecrã deixa de perguntar e oferece um botão
+const { until } = usePolling(1500)
+const sending = reactive<Record<number, boolean>>({})
+
+async function followReceipt(order: Order) {
+  sending[order.id] = true
+  try {
+    await until(async () => {
+      const fresh = await unwrap(
+        api.GET('/api/v1/orders/{id}/', { params: { path: { id: order.id } } }),
+      )
+      if (fresh.receipt_sent_at) replace(fresh)
+      return fresh.receipt_sent_at !== null
+    }, RECEIPT_TRIES)
+  } catch {
+    // Sem rede a meio: a encomenda está paga na mesma; fica o botão para pedir o recibo.
+  } finally {
+    sending[order.id] = false
+  }
+}
+
+async function askReceipt(order: Order) {
+  rowError[order.id] = null
+  sending[order.id] = true
+  try {
+    const params = { params: { path: { id: order.id } } }
+    await unwrap(api.POST('/api/v1/orders/{id}/receipt/', params))
+    await followReceipt(order)
+  } catch (e) {
+    rowError[order.id] = errorMessage(e) // 409: entretanto já saiu
+  } finally {
+    sending[order.id] = false
   }
 }
 
@@ -173,6 +212,14 @@ async function remove(order: Order) {
           </button>
           <button type="button" :disabled="busy === order.id" @click="remove(order)">Apagar</button>
         </div>
+        <p v-else-if="order.receipt_sent_at" class="muted">
+          Recibo enviado por email em {{ dateTime(order.receipt_sent_at) }}.
+        </p>
+        <p v-else-if="sending[order.id]" class="muted">A enviar o recibo por email…</p>
+        <p v-else-if="order.status !== 'cancelled'" class="muted">
+          O recibo ainda não saiu.
+          <button type="button" @click="askReceipt(order)">Enviar recibo</button>
+        </p>
         <p v-if="rowError[order.id]" role="alert" class="field-error">
           {{ rowError[order.id] }}
         </p>
@@ -217,6 +264,9 @@ async function remove(order: Order) {
 .muted {
   color: #666;
   font-size: 0.9rem;
+}
+p.muted {
+  margin: 0.25rem 0 0;
 }
 .total {
   margin-left: auto;

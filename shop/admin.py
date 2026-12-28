@@ -52,5 +52,6 @@ class OrderAdmin(admin.ModelAdmin):
 
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
-    list_display = ["order", "method", "amount", "paid_at"]
+    list_display = ["order", "method", "amount", "paid_at", "receipt_sent_at"]
+    list_filter = [("receipt_sent_at", admin.EmptyFieldListFilter)]  # os recibos por enviar
     list_select_related = ["order"]

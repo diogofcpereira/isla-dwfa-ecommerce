@@ -1395,6 +1395,32 @@ paths:
           description: ''
         '409':
           description: A encomenda já não está pendente ou não tem linhas.
+  /api/v1/orders/{id}/receipt/:
+    post:
+      operationId: v1_orders_receipt_create
+      description: 'Volta a pôr o recibo na fila (ex.: o Redis estava em baixo quando
+        se pagou).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this order.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+        '409':
+          description: Ainda não foi paga, ou o recibo já foi enviado.
   /api/v1/payments/:
     get:
       operationId: v1_payments_list
@@ -2286,11 +2312,17 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           readOnly: true
+        receipt_sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
       required:
       - created_at
       - customer
       - id
       - items
+      - receipt_sent_at
       - status
       - total
     OrderItem:

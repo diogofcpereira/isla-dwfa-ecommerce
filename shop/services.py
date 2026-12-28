@@ -127,3 +127,12 @@ def pay_order(order, method):
     order.status = Order.Status.PAID
     order.save(update_fields=["status"])
     return order
+
+
+def ensure_receipt_pending(order):
+    """Só se volta a pedir o recibo de uma encomenda paga cujo recibo ainda não saiu."""
+    payment = Payment.objects.filter(order=order).first()
+    if payment is None:
+        raise Conflict("A encomenda ainda não foi paga: não há recibo para enviar.")
+    if payment.receipt_sent_at is not None:
+        raise Conflict("O recibo desta encomenda já foi enviado.")

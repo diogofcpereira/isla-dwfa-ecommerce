@@ -1,4 +1,7 @@
 # shop/views.py
+from functools import partial
+
+from django.db import transaction
 from django.db.models import Prefetch
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, viewsets
@@ -31,9 +34,11 @@ from .services import (
     change_quantity,
     create_order,
     delete_order,
+    ensure_receipt_pending,
     pay_order,
     remove_item,
 )
+from .tasks import enqueue_receipt
 
 
 class BrandViewSet(viewsets.ModelViewSet):
@@ -135,7 +140,7 @@ class OrderViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         # Camada 1: um cliente só "vê" as suas encomendas (visible_orders).
         # As outras dão 404 — nem se confirma que existem.
-        qs = visible_orders(self.request.user).select_related("customer__user")
+        qs = visible_orders(self.request.user).select_related("customer__user", "payment")
         items = OrderItem.objects.select_related("car__brand").order_by("id")
         # M3: o total numa subquery, calculada só para as 20 encomendas da página.
         return qs.prefetch_related(Prefetch("items", queryset=items)).annotate(total=order_total())
@@ -166,5 +171,24 @@ class OrderViewSet(viewsets.ModelViewSet):
         body = PaySerializer(data=request.data)
         body.is_valid(raise_exception=True)
         pay_order(order, body.validated_data["method"])
+        # M3: o recibo segue por email, noutro processo (o worker) e só depois do commit. A
+        # resposta não espera pelo servidor de email.
+        transaction.on_commit(partial(enqueue_receipt, order.pk))
         order = self.get_queryset().get(pk=pk)
         return Response(self.get_serializer(order).data)
+
+    @extend_schema(
+        request=None,
+        responses={
+            202: OrderSerializer,
+            409: OpenApiResponse(description="Ainda não foi paga, ou o recibo já foi enviado."),
+        },
+    )
+    @action(detail=True, methods=["post"])
+    def receipt(self, request, pk=None):
+        """Volta a pôr o recibo na fila (ex.: o Redis estava em baixo quando se pagou)."""
+        order = self.get_object()
+        ensure_receipt_pending(order)
+        transaction.on_commit(partial(enqueue_receipt, order.pk))
+        order = self.get_queryset().get(pk=pk)
+        return Response(self.get_serializer(order).data, status=202)

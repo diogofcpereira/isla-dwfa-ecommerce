@@ -100,7 +100,7 @@ class Command(BaseCommand):
             ],
             batch_size=BATCH,
         )
-        items, payments = [], []
+        items, payments, sent = [], [], timezone.now()
         for i, order in enumerate(orders):
             # 1 linha em 2 de cada 3 encomendas, 2 linhas na outra (viaturas diferentes).
             lines = [cars[i % len(cars)]]
@@ -109,8 +109,10 @@ class Command(BaseCommand):
             items += [OrderItem(order=order, car=c, quantity=1, unit_price=c.price) for c in lines]
             if order.status in ("paid", "delivered"):
                 amount = sum(c.price for c in lines)
+                method = METHODS[i % len(METHODS)]
+                # M3: recibos dados como enviados, para o worker não ter 35 000 emails por enviar.
                 payments.append(
-                    Payment(order=order, method=METHODS[i % len(METHODS)], amount=amount)
+                    Payment(order=order, method=method, amount=amount, receipt_sent_at=sent)
                 )
         OrderItem.objects.bulk_create(items, batch_size=BATCH)
         Payment.objects.bulk_create(payments, batch_size=BATCH)
