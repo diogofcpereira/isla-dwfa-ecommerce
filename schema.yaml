@@ -1359,6 +1359,31 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/orders/{id}/cancel/:
+    post:
+      operationId: v1_orders_cancel_create
+      description: 'Cancela uma encomenda pendente: o stock volta e ela fica no histórico.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this order.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+        '409':
+          description: A encomenda já não está pendente.
   /api/v1/orders/{id}/pay/:
     post:
       operationId: v1_orders_pay_create

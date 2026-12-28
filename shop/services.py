@@ -86,6 +86,12 @@ def remove_item(item):
     item.delete()
 
 
+def restock(order):
+    """Devolve ao stock as unidades de todas as linhas (pela mesma ordem do create_order)."""
+    for item in order.items.order_by("car_id"):
+        Car.objects.filter(pk=item.car_id).update(stock=F("stock") + item.quantity)
+
+
 @transaction.atomic
 def delete_order(order):
     """Apaga uma encomenda pendente e devolve ao stock as unidades de todas as linhas.
@@ -94,9 +100,24 @@ def delete_order(order):
     """
     order = Order.objects.select_for_update().get(pk=order.pk)
     ensure_pending(order)
-    for item in order.items.all():
-        Car.objects.filter(pk=item.car_id).update(stock=F("stock") + item.quantity)
+    restock(order)
     order.delete()
+
+
+@transaction.atomic
+def cancel_order(order):
+    """Pendente → cancelada (M3): o stock volta, e a encomenda fica no histórico.
+
+    Com a linha bloqueada, cancelar e pagar ao mesmo tempo não passam os dois: o segundo já
+    encontra o estado mudado e leva um 409.
+    """
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    if order.status != Order.Status.PENDING:
+        raise Conflict(f"A encomenda está '{order.get_status_display()}' e não pode ser cancelada.")
+    restock(order)
+    order.status = Order.Status.CANCELLED
+    order.save(update_fields=["status"])
+    return order
 
 
 @transaction.atomic

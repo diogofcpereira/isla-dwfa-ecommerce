@@ -31,6 +31,7 @@ from .serializers import (
 )
 from .services import (
     add_item,
+    cancel_order,
     change_quantity,
     create_order,
     delete_order,
@@ -174,6 +175,20 @@ class OrderViewSet(viewsets.ModelViewSet):
         # M3: o recibo segue por email, noutro processo (o worker) e só depois do commit. A
         # resposta não espera pelo servidor de email.
         transaction.on_commit(partial(enqueue_receipt, order.pk))
+        order = self.get_queryset().get(pk=pk)
+        return Response(self.get_serializer(order).data)
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: OrderSerializer,
+            409: OpenApiResponse(description="A encomenda já não está pendente."),
+        },
+    )
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        """Cancela uma encomenda pendente: o stock volta e ela fica no histórico."""
+        cancel_order(self.get_object())
         order = self.get_queryset().get(pk=pk)
         return Response(self.get_serializer(order).data)
 
