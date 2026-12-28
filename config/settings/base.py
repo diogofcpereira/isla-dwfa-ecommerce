@@ -139,7 +139,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-LANGUAGE_CODE = "en-us"
+# M3: as mensagens do Django e do DRF em português (as nossas já estavam).
+LANGUAGE_CODE = "pt-pt"
 TIME_ZONE = "Europe/Lisbon"
 USE_I18N = True
 USE_TZ = True
