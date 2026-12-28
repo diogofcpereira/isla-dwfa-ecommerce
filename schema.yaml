@@ -1497,6 +1497,61 @@ paths:
               schema:
                 $ref: '#/components/schemas/Payment'
           description: ''
+  /api/v1/reports/orders/:
+    post:
+      operationId: reports_orders_create
+      description: Pede a exportação. O cliente exporta as suas encomendas; o gestor,
+        todas.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrdersExportRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrdersExportRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrdersExportRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAccepted'
+          description: ''
+        '503':
+          description: A fila das tarefas não está a responder.
+  /api/v1/reports/orders/{task_id}/file/:
+    get:
+      operationId: reports_orders_file_retrieve
+      description: O CSV de uma exportação concluída, só para quem a pediu.
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          description: Por acabar, expirada ou de outra pessoa.
   /api/v1/reviews/:
     get:
       operationId: v1_reviews_list
@@ -1763,6 +1818,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/Review'
           description: ''
+  /api/v1/tasks/{task_id}/:
+    get:
+      operationId: tasks_retrieve
+      description: O estado de uma exportação, só para quem a pediu.
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskStatus'
+          description: ''
+        '404':
+          description: Desconhecida, expirada ou de outra pessoa.
   /api/v1/test-drives/:
     get:
       operationId: v1_test_drives_list
@@ -2430,6 +2509,19 @@ components:
         * `paid` - Paga
         * `delivered` - Entregue
         * `cancelled` - Cancelada
+    OrdersExportRequest:
+      type: object
+      properties:
+        status:
+          allOf:
+          - $ref: '#/components/schemas/OrderStatusEnum'
+          description: |-
+            Só as encomendas neste estado.
+
+            * `pending` - Pendente
+            * `paid` - Paga
+            * `delivered` - Entregue
+            * `cancelled` - Cancelada
     PaginatedBrandList:
       type: object
       required:
@@ -2836,6 +2928,61 @@ components:
         * `pending` - Pendente
         * `approved` - Aprovada
         * `hidden` - Oculta
+    StateEnum:
+      enum:
+      - queued
+      - running
+      - done
+      - failed
+      type: string
+      description: |-
+        * `queued` - queued
+        * `running` - running
+        * `done` - done
+        * `failed` - failed
+    TaskAccepted:
+      type: object
+      properties:
+        id:
+          type: string
+        status_url:
+          type: string
+      required:
+      - id
+      - status_url
+    TaskProgress:
+      type: object
+      properties:
+        current:
+          type: integer
+        total:
+          type: integer
+      required:
+      - current
+      - total
+    TaskStatus:
+      type: object
+      properties:
+        id:
+          type: string
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        progress:
+          allOf:
+          - $ref: '#/components/schemas/TaskProgress'
+          nullable: true
+        file_url:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+      required:
+      - error
+      - file_url
+      - id
+      - progress
+      - state
     TestDrive:
       type: object
       properties:

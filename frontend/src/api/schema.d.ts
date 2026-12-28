@@ -471,6 +471,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/orders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pede a exportação. O cliente exporta as suas encomendas; o gestor, todas. */
+        post: operations["reports_orders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/orders/{task_id}/file/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O CSV de uma exportação concluída, só para quem a pediu. */
+        get: operations["reports_orders_file_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews/": {
         parameters: {
             query?: never;
@@ -562,6 +596,23 @@ export interface paths {
          *     - gestor: vê todas e modera (POST /reviews/{id}/moderate/).
          */
         post: operations["v1_reviews_moderate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O estado de uma exportação, só para quem a pediu. */
+        get: operations["tasks_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -868,6 +919,17 @@ export interface components {
          * @enum {string}
          */
         OrderStatusEnum: "pending" | "paid" | "delivered" | "cancelled";
+        OrdersExportRequest: {
+            /**
+             * @description Só as encomendas neste estado.
+             *
+             *     * `pending` - Pendente
+             *     * `paid` - Paga
+             *     * `delivered` - Entregue
+             *     * `cancelled` - Cancelada
+             */
+            status?: components["schemas"]["OrderStatusEnum"];
+        };
         PaginatedBrandList: {
             /** @example 123 */
             count: number;
@@ -1081,6 +1143,29 @@ export interface components {
          * @enum {string}
          */
         ReviewStatusEnum: "pending" | "approved" | "hidden";
+        /**
+         * @description * `queued` - queued
+         *     * `running` - running
+         *     * `done` - done
+         *     * `failed` - failed
+         * @enum {string}
+         */
+        StateEnum: "queued" | "running" | "done" | "failed";
+        TaskAccepted: {
+            id: string;
+            status_url: string;
+        };
+        TaskProgress: {
+            current: number;
+            total: number;
+        };
+        TaskStatus: {
+            id: string;
+            state: components["schemas"]["StateEnum"];
+            progress: components["schemas"]["TaskProgress"] | null;
+            file_url: string | null;
+            error: string | null;
+        };
         TestDrive: {
             readonly id: number;
             car: number;
@@ -2322,6 +2407,66 @@ export interface operations {
             };
         };
     };
+    reports_orders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OrdersExportRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrdersExportRequest"];
+                "multipart/form-data": components["schemas"]["OrdersExportRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskAccepted"];
+                };
+            };
+            /** @description A fila das tarefas não está a responder. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_orders_file_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Por acabar, expirada ou de outra pessoa. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     v1_reviews_list: {
         parameters: {
             query?: {
@@ -2506,6 +2651,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Review"];
                 };
+            };
+        };
+    };
+    tasks_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskStatus"];
+                };
+            };
+            /** @description Desconhecida, expirada ou de outra pessoa. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -9,6 +9,7 @@ from core.views import health
 from deliveries.views import DeliveryViewSet
 from reviews.views import ReviewViewSet
 from shop import views
+from shop.reports import OrdersExportFileView, OrdersExportView, TaskStatusView
 from testdrives.views import TestDriveViewSet
 
 router = DefaultRouter()
@@ -33,4 +34,12 @@ urlpatterns = [
     path("api/v1/auth/token/refresh/", TokenRefreshView.as_view(), name="refresh"),
     path("api/v1/auth/logout/", LogoutView.as_view(), name="logout"),  # M1: blacklist
     path("api/v1/me/", MeView.as_view(), name="me"),
+    # M3: exportação em segundo plano (202), o estado dela e o ficheiro
+    path("api/v1/reports/orders/", OrdersExportView.as_view(), name="orders-export"),
+    path(
+        "api/v1/reports/orders/<str:task_id>/file/",
+        OrdersExportFileView.as_view(),
+        name="orders-export-file",
+    ),
+    path("api/v1/tasks/<str:task_id>/", TaskStatusView.as_view(), name="task-status"),
 ]

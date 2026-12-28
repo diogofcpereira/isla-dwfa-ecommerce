@@ -73,6 +73,8 @@ SPECTACULAR_SETTINGS = {
     # M2: um componente para o pedido (…Request) e outro para a resposta, para o
     # openapi-typescript saber que id, status, total… só existem na resposta.
     "COMPONENT_SPLIT_REQUEST": True,
+    # M3: o estado da encomenda também é um campo do pedido de exportação; o nome fica fixo.
+    "ENUM_NAME_OVERRIDES": {"OrderStatusEnum": "shop.models.Order.Status"},
 }
 
 MIDDLEWARE = [

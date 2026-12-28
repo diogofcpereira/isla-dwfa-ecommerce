@@ -9,13 +9,17 @@ import logging
 from smtplib import SMTPException
 
 from celery import shared_task
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 from kombu.exceptions import OperationalError as BrokerDown
 from redis.exceptions import RedisError
 
+from .exports import TTL, file_key, orders_csv
 from .models import Payment
+from .queries import order_total, visible_orders
 
 logger = logging.getLogger("drivenow.orders")
 
@@ -102,3 +106,34 @@ def enqueue_receipt(order_id):
         send_order_receipt.delay(order_id)
     except QUEUE_DOWN:
         logger.exception("receipt_not_enqueued", extra={"order_id": order_id})
+
+
+PROGRESS_EVERY = 500  # linhas: publicar o progresso em cada uma custava mais do que exportar
+
+
+@shared_task(bind=True)
+def export_orders(self, user_id: int, status: str | None = None) -> dict:
+    """Escreve em CSV as encomendas que `user_id` pode ver (M3, Filipe).
+
+    Publica o progresso com update_state (lê-o GET /tasks/<id>/) e deixa o ficheiro na cache.
+    """
+    user = get_user_model().objects.get(pk=user_id)
+    orders = visible_orders(user)  # a mesma regra da lista: o cliente só exporta as suas
+    if status:
+        orders = orders.filter(status=status)
+    total = orders.count()
+    orders = (
+        orders.select_related("customer__user", "payment")
+        .annotate(total=order_total())
+        .order_by("-created_at")
+    )
+
+    def report(done):
+        if done % PROGRESS_EVERY == 0:
+            self.update_state(state="PROGRESS", meta={"current": done, "total": total})
+
+    # iterator(): lê a base de dados aos poucos, em vez de carregar 50 000 encomendas de uma vez.
+    content = orders_csv(orders.iterator(chunk_size=PROGRESS_EVERY), on_row=report)
+    cache.set(file_key(self.request.id), content, TTL)
+    logger.info("orders_exported", extra={"user_id": user_id, "rows": total, "status": status})
+    return {"rows": total}
