@@ -1,4 +1,4 @@
-<!-- views/OrdersView.vue — "as minhas encomendas" (o gestor vê todas): pagar ou apagar as
+<!-- views/OrdersView.vue — "as minhas encomendas" (o gestor vê todas): pagar ou cancelar as
      pendentes. O estado e a página vivem no URL (?status=pending&page=2).
      M3: depois de pagar, o recibo sai por email no worker; o ecrã pergunta à API até sair. -->
 <script setup lang="ts">
@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError, api, errorMessage, unwrap } from '@/api/client'
 import AsyncState from '@/components/AsyncState.vue'
+import ExportOrders from '@/components/ExportOrders.vue'
 import StatusBadge, { type Tone } from '@/components/StatusBadge.vue'
 import { useFetch } from '@/composables/useFetch'
 import { usePolling } from '@/composables/usePolling'
@@ -133,21 +134,22 @@ async function askReceipt(order: Order) {
   }
 }
 
-async function remove(order: Order) {
+// ---- cancelar (M3): dois passos no próprio ecrã, porque não se volta atrás ----
+const confirming = ref<number | null>(null)
+
+async function cancel(order: Order) {
   busy.value = order.id
   rowError[order.id] = null
   notice.value = null
   try {
-    const { response, error: problem } = await api.DELETE('/api/v1/orders/{id}/', {
-      params: { path: { id: order.id } },
-    })
-    if (!response.ok) throw new ApiError(response.status, problem ?? null)
-    notice.value = `Encomenda #${order.id} apagada; as viaturas voltaram ao stock.`
-    await reload()
+    const params = { params: { path: { id: order.id } } }
+    replace(await unwrap(api.POST('/api/v1/orders/{id}/cancel/', params)))
+    notice.value = `Encomenda #${order.id} cancelada; as viaturas voltaram ao stock.`
   } catch (e) {
-    rowError[order.id] = errorMessage(e)
+    rowError[order.id] = errorMessage(e) // 409: entretanto foi paga noutra janela
   } finally {
     busy.value = null
+    confirming.value = null
   }
 }
 </script>
@@ -166,6 +168,9 @@ async function remove(order: Order) {
         <option v-for="(s, value) in STATUS" :key="value" :value="value">{{ s.label }}</option>
       </select>
     </label>
+
+    <!-- M3 (Filipe): exporta as encomendas do filtro escolhido, sem parar a lista. -->
+    <ExportOrders v-if="orders.length > 0" :status="statusFilter" />
 
     <p v-if="notice" role="status" class="notice">{{ notice }}</p>
     <p v-else-if="typeof route.query.created === 'string'" role="status" class="notice">
@@ -210,7 +215,15 @@ async function remove(order: Order) {
           >
             Pagar
           </button>
-          <button type="button" :disabled="busy === order.id" @click="remove(order)">Apagar</button>
+          <button v-if="confirming !== order.id" type="button" @click="confirming = order.id">
+            Cancelar encomenda
+          </button>
+          <template v-else>
+            <button type="button" :disabled="busy === order.id" @click="cancel(order)">
+              Sim, cancelar
+            </button>
+            <button type="button" @click="confirming = null">Não, manter</button>
+          </template>
         </div>
         <p v-else-if="order.receipt_sent_at" class="muted">
           Recibo enviado por email em {{ dateTime(order.receipt_sent_at) }}.
@@ -219,6 +232,18 @@ async function remove(order: Order) {
         <p v-else-if="order.status !== 'cancelled'" class="muted">
           O recibo ainda não saiu.
           <button type="button" @click="askReceipt(order)">Enviar recibo</button>
+        </p>
+        <!-- O passo seguinte: a entrega (o gestor agenda-a lá) e, no fim, a avaliação. -->
+        <p v-if="order.status === 'paid' || order.status === 'delivered'" class="next">
+          <RouterLink :to="{ name: 'deliveries', query: { order: order.id } }">
+            Ver a entrega
+          </RouterLink>
+          <RouterLink
+            v-if="order.status === 'delivered' && !auth.isGestor"
+            :to="{ name: 'reviews' }"
+          >
+            Avaliar a viatura
+          </RouterLink>
         </p>
         <p v-if="rowError[order.id]" role="alert" class="field-error">
           {{ rowError[order.id] }}
@@ -281,6 +306,11 @@ p.muted {
 .actions label {
   display: grid;
   gap: 0.25rem;
+}
+.next {
+  display: flex;
+  gap: 1rem;
+  margin: 0.5rem 0 0;
 }
 .field-error {
   margin: 0.5rem 0 0;

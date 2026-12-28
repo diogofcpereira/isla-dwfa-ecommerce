@@ -120,4 +120,33 @@ describe('OrdersView', () => {
     expect(new URL(requestAt(fetch, 1).url).pathname).toBe('/api/v1/orders/28/receipt/')
     expect(wrapper.find('[role="alert"]').text()).toBe('O recibo desta encomenda já foi enviado.')
   })
+
+  it('cancelar pede confirmação; a encomenda fica na lista como "Cancelada"', async () => {
+    const fetch = stubFetch(
+      json(page([pending])),
+      json({ ...pending, status: 'cancelled' } satisfies Order),
+    )
+    const wrapper = await mountOrders()
+
+    await button(wrapper, 'Cancelar encomenda').trigger('click')
+    expect(fetch).toHaveBeenCalledTimes(1) // ainda não foi à API
+    await button(wrapper, 'Sim, cancelar').trigger('click')
+    await flushPromises()
+
+    expect(new URL(requestAt(fetch, 1).url).pathname).toBe('/api/v1/orders/28/cancel/')
+    expect(wrapper.find('article').text()).toContain('Cancelada')
+    expect(wrapper.find('article').findAll('button')).toHaveLength(0) // já não há ações
+  })
+
+  it('cancelar uma encomenda que entretanto foi paga: o 409 aparece na linha', async () => {
+    const detail = "A encomenda está 'Paga' e não pode ser cancelada."
+    stubFetch(json(page([pending])), json({ title: 'Conflict', status: 409, detail }, 409))
+    const wrapper = await mountOrders()
+
+    await button(wrapper, 'Cancelar encomenda').trigger('click')
+    await button(wrapper, 'Sim, cancelar').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('article [role="alert"]').text()).toBe(detail)
+  })
 })

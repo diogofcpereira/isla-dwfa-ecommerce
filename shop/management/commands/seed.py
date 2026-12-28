@@ -5,7 +5,6 @@ from decimal import Decimal
 from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from django.db.models import F
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -17,7 +16,7 @@ from reviews.models import Review
 from shop.factories import BrandFactory, CarFactory, CustomerFactory
 from shop.models import Brand, Car, Customer, Order, OrderItem, Payment
 from shop.permissions import GESTORES
-from shop.services import create_order, pay_order
+from shop.services import cancel_order, create_order, pay_order
 from testdrives import services as testdrive_services
 from testdrives.models import TestDrive
 
@@ -137,9 +136,7 @@ class Command(BaseCommand):
             # Como na API: é o complete_delivery que passa a encomenda a "entregue".
             complete_delivery(self.delivery(order, days=-random.randint(1, 10)))
         if status == Order.Status.CANCELLED:
-            for item in order.items.all():  # devolve as unidades ao stock
-                Car.objects.filter(pk=item.car_id).update(stock=F("stock") + item.quantity)
-            Order.objects.filter(pk=order.pk).update(status=Order.Status.CANCELLED)
+            cancel_order(order)  # M3: o mesmo serviço da API (devolve as unidades ao stock)
         return order
 
     def delivery(self, order, days):

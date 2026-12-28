@@ -33,6 +33,7 @@ const mine: Review = {
   status: 'approved',
   status_display: 'Aprovada',
   created_at: '2026-11-20T10:00:00Z',
+  updated_at: '2026-11-20T10:00:00Z',
 }
 
 async function mountReviews(...responses: Response[]) {

@@ -1,5 +1,6 @@
 // src/views/__tests__/TestDrivesView.spec.ts — marcar com erros no campo, pesquisar e confirmar.
-import { flushPromises, mount } from '@vue/test-utils'
+// M3: horário ocupado com 409, todas as ações do gestor (e as recusas) e a API em baixo.
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { json, loginAs, page, problem400, requestAt, stubFetch, testRouter } from '@/test/helpers'
@@ -47,37 +48,73 @@ async function mountAs(groups: string[], url: string, ...responses: Response[]) 
 
 const urlOf = (fetch: ReturnType<typeof stubFetch>, n: number) => new URL(requestAt(fetch, n).url)
 
+const button = (wrapper: VueWrapper, text: string) =>
+  wrapper.findAll('button').find((b) => b.text() === text)!
+
+/** Preenche o formulário de marcação (o Golf, 28/11 às 15:00) e envia-o. */
+async function book(wrapper: VueWrapper) {
+  await wrapper.find('input[name="car"]').trigger('focus') // abre a lista de viaturas
+  await flushPromises()
+  await wrapper.find('[role="option"]').trigger('click')
+  await wrapper.find('input[name="day"]').setValue('2026-11-28')
+  await wrapper.find('select[name="hour"]').setValue(15)
+  await wrapper.find('input[name="notes"]').setValue('Levo o meu irmão.')
+  await wrapper.find('form.card').trigger('submit')
+  await flushPromises()
+}
+
+const problem = (status: number, detail: string) => json({ title: '', status, detail }, status)
+
 describe('TestDrivesView', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it('o cliente marca dia + hora certa; um horário ocupado mostra o erro no campo', async () => {
-    // Ordem dos pedidos: a lista (useFetch) e as viaturas do formulário.
+  it('o cliente marca dia + hora certa; um horário ocupado (400) mostra o erro no campo', async () => {
+    const { wrapper, fetch } = await mountAs(
+      [],
+      '/test-drives',
+      json(page([])), // a lista
+      json(page([golf])), // as viaturas, só quando se abre o seletor
+      problem400({ scheduled_for: ['Este horário já está marcado para esta viatura.'] }),
+    )
+    await book(wrapper)
+
+    expect(await requestAt(fetch, 2).json()).toEqual({
+      car: 1,
+      scheduled_for: new Date('2026-11-28T15:00').toISOString(),
+      notes: 'Levo o meu irmão.',
+    })
+    expect(wrapper.find('#scheduled-error').text()).toBe(
+      'Este horário já está marcado para esta viatura.',
+    )
+  })
+
+  it('409: outro cliente ficou com o horário agora; o erro vai para a hora e nada se perde', async () => {
+    const detail = 'Este horário acabou de ser marcado por outro cliente.'
     const { wrapper, fetch } = await mountAs(
       [],
       '/test-drives',
       json(page([])),
       json(page([golf])),
-      problem400({ scheduled_for: ['Este horário já está marcado para esta viatura.'] }),
+      problem(409, detail),
+      json({ ...requested, scheduled_for: '2026-11-28T16:00:00Z' }, 201),
+      json(page([requested])),
     )
-    const paths = [0, 1].map((n) => urlOf(fetch, n).pathname).sort()
-    expect(paths).toEqual(['/api/v1/cars/', '/api/v1/test-drives/'])
+    await book(wrapper)
 
-    await wrapper.find('select[name="car"]').setValue(1)
-    await wrapper.find('input[name="day"]').setValue('2026-11-28')
-    await wrapper.find('select[name="hour"]').setValue(15)
+    expect(wrapper.find('#scheduled-error').text()).toBe(detail)
+    expect(wrapper.find('input[name="day"]').attributes('aria-invalid')).toBe('true')
+    const notes = wrapper.find('input[name="notes"]').element as HTMLInputElement
+    expect(notes.value).toBe('Levo o meu irmão.')
+
+    // Basta mudar a hora e voltar a enviar.
+    await wrapper.find('select[name="hour"]').setValue(16)
     await wrapper.find('form.card').trigger('submit')
     await flushPromises()
-
-    expect(await requestAt(fetch, 2).json()).toEqual({
-      car: 1,
-      scheduled_for: new Date('2026-11-28T15:00').toISOString(),
-      notes: '',
-    })
-    expect(wrapper.find('#scheduled-error').text()).toBe(
-      'Este horário já está marcado para esta viatura.',
-    )
+    expect((await requestAt(fetch, 3).json()).car).toBe(1)
+    expect(wrapper.find('#scheduled-error').exists()).toBe(false)
+    expect(wrapper.find('[role="status"]').text()).toContain('Pedido enviado')
   })
 
   it('a pesquisa do URL vai para a API (?search=) e pesquisar volta à página 1', async () => {
@@ -115,5 +152,71 @@ describe('TestDrivesView', () => {
     expect(urlOf(fetch, 1).pathname).toBe('/api/v1/test-drives/4/confirm/')
     expect(wrapper.text()).toContain('Confirmado')
     expect(wrapper.findAll('button').some((b) => b.text() === 'Confirmar')).toBe(false)
+  })
+
+  it('o gestor recusa um pedido: POST /decline/ e a linha fica sem ações', async () => {
+    const { wrapper, fetch } = await mountAs(
+      ['gestores'],
+      '/test-drives',
+      json(page([requested])),
+      json({ ...requested, status: 'declined', status_display: 'Recusado' }),
+    )
+
+    await button(wrapper, 'Recusar').trigger('click')
+    await flushPromises()
+
+    expect(urlOf(fetch, 1).pathname).toBe('/api/v1/test-drives/4/decline/')
+    expect(wrapper.find('article').text()).toContain('Recusado')
+    expect(wrapper.find('article').findAll('button')).toHaveLength(0)
+  })
+
+  it('confirmar um pedido que o cliente cancelou (409): a mensagem e o estado verdadeiro', async () => {
+    const detail = "O test drive está 'Cancelado' e já não pode mudar assim."
+    const { wrapper } = await mountAs(
+      ['gestores'],
+      '/test-drives',
+      json(page([requested])),
+      problem(409, detail),
+      json(page([{ ...requested, status: 'cancelled', status_display: 'Cancelado' }])),
+    )
+
+    await button(wrapper, 'Confirmar').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('article [role="alert"]').text()).toBe(detail)
+    expect(button(wrapper, 'Confirmar')).toBeUndefined() // a lista atualizou-se
+  })
+
+  it('um 403 numa ação do gestor aparece na linha, e o pedido continua por decidir', async () => {
+    const detail = 'Não tens permissão para fazer isto.'
+    const { wrapper } = await mountAs(
+      ['gestores'],
+      '/test-drives',
+      json(page([requested])),
+      problem(403, detail),
+    )
+
+    await button(wrapper, 'Confirmar').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('article [role="alert"]').text()).toBe(detail)
+    expect(button(wrapper, 'Confirmar').attributes('disabled')).toBeUndefined()
+  })
+
+  it('com a API em baixo mostra o erro, e "Tentar de novo" repete com os mesmos filtros', async () => {
+    const { wrapper, fetch } = await mountAs(
+      ['gestores'],
+      '/test-drives?status=requested',
+      new Response('', { status: 502 }),
+      json(page([requested])),
+    )
+
+    expect(wrapper.find('[role="alert"]').text()).toContain('A API não está a responder')
+    await button(wrapper, 'Tentar de novo').trigger('click')
+    await flushPromises()
+
+    expect(urlOf(fetch, 1).searchParams.get('status')).toBe('requested')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.find('article').text()).toContain('Volkswagen Golf')
   })
 })

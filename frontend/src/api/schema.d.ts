@@ -404,6 +404,23 @@ export interface paths {
         patch: operations["v1_orders_partial_update"];
         trace?: never;
     };
+    "/api/v1/orders/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cancela uma encomenda pendente: o stock volta e ela fica no histórico. */
+        post: operations["v1_orders_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/{id}/pay/": {
         parameters: {
             query?: never;
@@ -861,6 +878,11 @@ export interface components {
         /** @description Corpo de POST /reviews/{id}/moderate/. */
         ModerationRequest: {
             status: components["schemas"]["ModerationStatusEnum"];
+            /**
+             * Format: date-time
+             * @description O updated_at da versão lida. Se a avaliação mudou entretanto: 409.
+             */
+            updated_at?: string;
         };
         /**
          * @description * `approved` - approved
@@ -1130,6 +1152,8 @@ export interface components {
             readonly status_display: string;
             /** Format: date-time */
             readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         ReviewRequest: {
             car: number;
@@ -2133,6 +2157,8 @@ export interface operations {
         parameters: {
             query?: {
                 customer?: number;
+                /** @description Com (true) ou sem (false) entrega agendada. */
+                has_delivery?: boolean;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */
@@ -2284,6 +2310,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Order"];
                 };
+            };
+        };
+    };
+    v1_orders_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this order. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description A encomenda já não está pendente. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2651,6 +2706,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Review"];
                 };
+            };
+            /** @description O autor alterou a avaliação depois de ela ser lida. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

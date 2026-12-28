@@ -24,9 +24,10 @@ class ReviewSerializer(serializers.ModelSerializer):
             "status",
             "status_display",
             "created_at",
+            "updated_at",  # M3: a versão que o gestor leu volta no pedido de moderação
         ]
         # O autor vem do login e o estado só muda em /moderate/ (gestor).
-        read_only_fields = ["customer", "status", "created_at"]
+        read_only_fields = ["customer", "status", "created_at", "updated_at"]
 
     def get_fields(self):
         fields = super().get_fields()
@@ -63,4 +64,8 @@ class ModerationSerializer(serializers.Serializer):
 
     status = serializers.ChoiceField(
         choices=[Review.Status.APPROVED, Review.Status.HIDDEN],
+    )
+    updated_at = serializers.DateTimeField(
+        required=False,
+        help_text="O updated_at da versão lida. Se a avaliação mudou entretanto: 409.",
     )

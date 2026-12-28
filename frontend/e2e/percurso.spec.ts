@@ -16,10 +16,8 @@ test('encomenda → pagamento → entrega agendada → expedida → entregue', a
   await ana.goto('/orders/new')
   await signIn(ana, 'ana') // /login?next=/orders/new → volta à nova encomenda
   await expect(ana.getByRole('heading', { name: 'Nova encomenda' })).toBeVisible()
-  const golf = ana.getByLabel('Viatura').locator('option', { hasText: 'Volkswagen Golf' })
-  await ana
-    .getByLabel('Viatura')
-    .selectOption(await golf.evaluate((o) => (o as HTMLOptionElement).value))
+  await ana.getByRole('combobox', { name: 'Viatura' }).fill('golf') // pesquisa remota (M3)
+  await ana.getByRole('option', { name: /Volkswagen Golf/ }).click()
   await ana.getByRole('button', { name: 'Criar encomenda' }).click()
 
   await expect(ana).toHaveURL(/\/orders\?status=pending&created=\d+$/)
@@ -31,15 +29,19 @@ test('encomenda → pagamento → entrega agendada → expedida → entregue', a
   await expect(ana.getByRole('status')).toContainText(`Encomenda #${orderId} paga`)
 
   // ---- o gestor agenda a entrega, expede e conclui ----
-  await gestor.goto('/deliveries/new')
+  // Pelos links do ecrã (M3): encomendas pagas → a entrega desta → agendar, já escolhida.
+  await gestor.goto('/orders?status=paid')
   await signIn(gestor, 'gestor')
+  const paid = gestor.locator('article.order', { hasText: mine })
+  await paid.getByRole('link', { name: 'Ver a entrega' }).click()
+  await gestor.getByRole('link', { name: 'Agendar a entrega' }).click()
   await expect(gestor.getByRole('heading', { name: 'Agendar entrega' })).toBeVisible()
-  await gestor.getByLabel('Encomenda paga').selectOption(orderId)
+  await expect(gestor.getByLabel('Encomenda paga')).toHaveValue(orderId)
   await gestor.getByLabel('Data e hora').fill(tomorrowAt10())
   await gestor.getByLabel('Morada').fill('Rua das Flores, 10, Porto')
   await gestor.getByRole('button', { name: 'Agendar' }).click()
 
-  await expect(gestor).toHaveURL(/\/deliveries\?status=scheduled$/)
+  await expect(gestor).toHaveURL(`/deliveries?order=${orderId}`)
   await expect(gestor.getByRole('list', { name: 'Resumo das entregas' })).toBeVisible()
   const row = gestor.getByRole('row', { name: mine })
   await row.getByRole('button', { name: 'Expedir' }).click()
