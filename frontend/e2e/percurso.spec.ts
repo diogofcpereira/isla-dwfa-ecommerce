@@ -16,10 +16,8 @@ test('encomenda → pagamento → entrega agendada → expedida → entregue', a
   await ana.goto('/orders/new')
   await signIn(ana, 'ana') // /login?next=/orders/new → volta à nova encomenda
   await expect(ana.getByRole('heading', { name: 'Nova encomenda' })).toBeVisible()
-  const golf = ana.getByLabel('Viatura').locator('option', { hasText: 'Volkswagen Golf' })
-  await ana
-    .getByLabel('Viatura')
-    .selectOption(await golf.evaluate((o) => (o as HTMLOptionElement).value))
+  await ana.getByRole('combobox', { name: 'Viatura' }).fill('golf') // pesquisa remota (M3)
+  await ana.getByRole('option', { name: /Volkswagen Golf/ }).click()
   await ana.getByRole('button', { name: 'Criar encomenda' }).click()
 
   await expect(ana).toHaveURL(/\/orders\?status=pending&created=\d+$/)

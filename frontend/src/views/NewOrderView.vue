@@ -1,48 +1,51 @@
 <!-- views/NewOrderView.vue — criar uma encomenda com várias linhas num só pedido:
      POST /orders/ {"items": [{"car": 1, "quantity": 2}, …]} (o M1 cria tudo numa transação).
-     Os erros chegam por linha (errors.items["1"].car) ou da lista toda (errors.items). -->
+     Os erros chegam por linha (errors.items["1"].car) ou da lista toda (errors.items).
+     M3: a viatura escolhe-se com pesquisa remota (CarPicker), sem descarregar o catálogo. -->
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError, api, errorMessage, unwrap } from '@/api/client'
 import AsyncState from '@/components/AsyncState.vue'
+import CarPicker from '@/components/CarPicker.vue'
 import { useFetch } from '@/composables/useFetch'
 import type { Car } from '@/types'
 import { money } from '@/utils/format'
 
-type Line = { car: number | null; quantity: number }
+// `key` identifica a linha no v-for: com o índice, remover a linha 1 deixava o texto da
+// pesquisa dela na linha 2.
+type Line = { key: number; car: Car | null; quantity: number }
 
 const route = useRoute()
 const router = useRouter()
 
-// O catálogo para escolher: todas as viaturas à venda (vêm em páginas de 20).
+let nextKey = 0
+const newLine = (): Line => ({ key: nextKey++, car: null, quantity: 1 })
+const lines = reactive<Line[]>([newLine()])
+
+// ?car=7 (vindo do detalhe da viatura) começa com essa viatura escolhida: um só pedido.
 const {
-  data: cars,
+  data: preset,
   status,
   error,
   reload,
 } = useFetch(async () => {
-  const all: Car[] = []
-  for (let page = 1; page <= 10; page++) {
-    const result = await unwrap(
-      api.GET('/api/v1/cars/', { params: { query: { is_active: true, page } } }),
-    )
-    all.push(...result.results)
-    if (!result.next) break
+  const id = Number(route.query.car)
+  if (!Number.isInteger(id) || id <= 0) return null
+  try {
+    return await unwrap(api.GET('/api/v1/cars/{id}/', { params: { path: { id } } }))
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null // um link antigo: começa vazio
+    throw e
   }
-  return all
 })
-const byId = computed(() => new Map((cars.value ?? []).map((car) => [car.id, car])))
-
-// ?car=7 (vindo do detalhe da viatura) começa com essa viatura escolhida.
-const first = Number(route.query.car)
-const lines = reactive<Line[]>([
-  { car: Number.isInteger(first) && first > 0 ? first : null, quantity: 1 },
-])
+watch(preset, (car) => {
+  if (car && lines[0]) lines[0].car = car
+})
 
 function addLine() {
-  lines.push({ car: null, quantity: 1 })
+  lines.push(newLine())
 }
 function removeLine(index: number) {
   lines.splice(index, 1)
@@ -50,10 +53,7 @@ function removeLine(index: number) {
 }
 
 const total = computed(() =>
-  lines.reduce((sum, line) => {
-    const car = line.car === null ? undefined : byId.value.get(line.car)
-    return car ? sum + Number(car.price) * line.quantity : sum
-  }, 0),
+  lines.reduce((sum, { car, quantity }) => sum + (car ? Number(car.price) * quantity : 0), 0),
 )
 
 // ---- submeter ----
@@ -62,14 +62,18 @@ const lineErrors = ref<Record<number, Record<string, string>>>({})
 const listError = ref<string | null>(null)
 
 async function submit() {
-  submitting.value = true
   lineErrors.value = {}
   listError.value = null
+  // Escrever "golf" não chega: é preciso escolher uma viatura da lista. Isto nem vai à API.
+  lines.forEach((line, i) => {
+    if (!line.car) lineErrors.value[i] = { car: 'Escolhe uma viatura da lista.' }
+  })
+  if (Object.keys(lineErrors.value).length > 0) return
+  submitting.value = true
   try {
     const order = await unwrap(
       api.POST('/api/v1/orders/', {
-        // Uma linha sem viatura vai como car: 0 → a API responde com o erro nessa linha.
-        body: { items: lines.map((l) => ({ car: l.car ?? 0, quantity: l.quantity })) },
+        body: { items: lines.map((l) => ({ car: l.car!.id, quantity: l.quantity })) },
       }),
     )
     await router.push({ name: 'orders', query: { status: 'pending', created: String(order.id) } })
@@ -92,23 +96,9 @@ async function submit() {
 
     <AsyncState :status="status" :error="error" @retry="reload">
       <form novalidate @submit.prevent="submit">
-        <fieldset v-for="(line, i) in lines" :key="i" class="line">
+        <fieldset v-for="(line, i) in lines" :key="line.key" class="line">
           <legend>Linha {{ i + 1 }}</legend>
-          <label>
-            Viatura
-            <select
-              v-model="line.car"
-              :name="`car-${i}`"
-              :aria-invalid="Boolean(lineErrors[i]?.car)"
-            >
-              <option :value="null" disabled>Escolher…</option>
-              <option v-for="car in cars" :key="car.id" :value="car.id">
-                {{ car.brand_name }} {{ car.model }} {{ car.version }} —
-                {{ money(car.price) }} (stock {{ car.stock }})
-              </option>
-            </select>
-          </label>
-          <p v-if="lineErrors[i]?.car" class="field-error">{{ lineErrors[i]?.car }}</p>
+          <CarPicker v-model="line.car" :name="`car-${i}`" :error="lineErrors[i]?.car" />
 
           <label>
             Quantidade

@@ -56,10 +56,10 @@ const late: Delivery = {
   created_at: '2026-11-18T10:00:00Z',
 }
 
-/** Monta o ecrã numa rota, ligado ao documento, e espera pelos pedidos. */
-async function mountScreen(component: Component, path: string, name: string) {
-  const router = testRouter([{ path, name, component }])
-  await router.push(path)
+/** Monta o ecrã num URL (com ou sem ?query), ligado ao documento, e espera pelos pedidos. */
+async function mountScreen(component: Component, url: string, name: string) {
+  const router = testRouter([{ path: url.split('?')[0]!, name, component }])
+  await router.push(url)
   const wrapper = mount(component, { attachTo: document.body, global: { plugins: [router] } })
   await flushPromises()
   return wrapper
@@ -99,14 +99,12 @@ describe('acessibilidade (axe-core)', () => {
 
   it('nova encomenda, com os erros da API nas linhas', async () => {
     loginAs('ana')
-    stubFetch(
-      json(page([golf])),
-      problem400({ items: { '0': { quantity: ['Só há 10 em stock.'] } } }),
-    )
-    const wrapper = await mountScreen(NewOrderView, '/orders/new', 'new-order')
+    stubFetch(json(golf), problem400({ items: { '0': { quantity: ['Só há 10 em stock.'] } } }))
+    const wrapper = await mountScreen(NewOrderView, '/orders/new?car=1', 'new-order')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
+    expect(wrapper.find('.field-error').text()).toBe('Só há 10 em stock.')
     expect(await a11yViolations(wrapper.element)).toEqual([])
   })
 
