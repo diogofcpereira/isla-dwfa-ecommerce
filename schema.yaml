@@ -1185,6 +1185,11 @@ paths:
         name: customer
         schema:
           type: integer
+      - in: query
+        name: has_delivery
+        schema:
+          type: boolean
+        description: Com (true) ou sem (false) entrega agendada.
       - name: ordering
         required: false
         in: query

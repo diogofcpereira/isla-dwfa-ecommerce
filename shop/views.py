@@ -9,7 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .filters import CarFilter
+from .filters import CarFilter, OrderFilter
 from .models import Brand, Car, Customer, OrderItem, Payment
 from .permissions import (
     IsGestorOrReadOnly,
@@ -133,7 +133,7 @@ class OrderItemViewSet(viewsets.ModelViewSet):
 
 class OrderViewSet(viewsets.ModelViewSet):
     serializer_class = OrderSerializer
-    filterset_fields = ["status", "customer"]
+    filterset_class = OrderFilter  # status, customer e (M3) has_delivery
     ordering_fields = ["created_at", "total"]
     ordering = ["-created_at"]
     permission_classes = [IsAuthenticated, IsOwnerOrGestor]

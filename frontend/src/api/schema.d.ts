@@ -2150,6 +2150,8 @@ export interface operations {
         parameters: {
             query?: {
                 customer?: number;
+                /** @description Com (true) ou sem (false) entrega agendada. */
+                has_delivery?: boolean;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */

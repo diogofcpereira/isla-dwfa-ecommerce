@@ -233,6 +233,18 @@ async function cancel(order: Order) {
           O recibo ainda não saiu.
           <button type="button" @click="askReceipt(order)">Enviar recibo</button>
         </p>
+        <!-- O passo seguinte: a entrega (o gestor agenda-a lá) e, no fim, a avaliação. -->
+        <p v-if="order.status === 'paid' || order.status === 'delivered'" class="next">
+          <RouterLink :to="{ name: 'deliveries', query: { order: order.id } }">
+            Ver a entrega
+          </RouterLink>
+          <RouterLink
+            v-if="order.status === 'delivered' && !auth.isGestor"
+            :to="{ name: 'reviews' }"
+          >
+            Avaliar a viatura
+          </RouterLink>
+        </p>
         <p v-if="rowError[order.id]" role="alert" class="field-error">
           {{ rowError[order.id] }}
         </p>
@@ -294,6 +306,11 @@ p.muted {
 .actions label {
   display: grid;
   gap: 0.25rem;
+}
+.next {
+  display: flex;
+  gap: 1rem;
+  margin: 0.5rem 0 0;
 }
 .field-error {
   margin: 0.5rem 0 0;

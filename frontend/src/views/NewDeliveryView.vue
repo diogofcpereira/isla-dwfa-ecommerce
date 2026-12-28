@@ -1,26 +1,47 @@
 <!-- views/NewDeliveryView.vue — só gestores (meta.requiresGestor): agendar a entrega de uma
      encomenda paga. Os erros da API (encomenda não paga ou já agendada, data no passado,
-     morada em falta) aparecem ao lado do campo respetivo. -->
+     morada em falta) aparecem ao lado do campo respetivo.
+     M3: só lista as encomendas por agendar, das mais antigas para as mais recentes, e
+     ?order=12 (vindo das entregas) já traz essa escolhida. -->
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError, api, errorMessage, unwrap } from '@/api/client'
 import AsyncState from '@/components/AsyncState.vue'
 import { useFetch } from '@/composables/useFetch'
+import type { Order } from '@/types'
 import { localToIso, money } from '@/utils/format'
 
 type Field = 'order' | 'scheduled_for' | 'address' | 'notes'
 
+const route = useRoute()
 const router = useRouter()
 
-// As encomendas pagas são as candidatas (uma já agendada é recusada pela API, com mensagem).
+// As encomendas pagas e ainda sem entrega. Uma encomenda agendada sai desta lista, por isso
+// as 20 mais antigas chegam sempre: a seguir a essas vêm as próximas.
+const wanted = Number(route.query.order)
 const {
   data: orders,
   status,
   error,
   reload,
-} = useFetch(() => unwrap(api.GET('/api/v1/orders/', { params: { query: { status: 'paid' } } })))
+} = useFetch(async () => {
+  const waiting = await unwrap(
+    api.GET('/api/v1/orders/', {
+      params: { query: { status: 'paid', has_delivery: false, ordering: 'created_at' } },
+    }),
+  )
+  const list: Order[] = waiting.results
+  // A encomenda pedida no URL pode não estar entre as 20 mais antigas: pede-se à parte.
+  if (Number.isInteger(wanted) && wanted > 0 && !list.some((o) => o.id === wanted)) {
+    const { data: extra } = await api.GET('/api/v1/orders/{id}/', {
+      params: { path: { id: wanted } },
+    })
+    if (extra?.status === 'paid') list.unshift(extra)
+  }
+  return { list, count: waiting.count }
+})
 
 const form = reactive({ order: null as number | null, scheduled_for: '', address: '', notes: '' })
 const errors = reactive<Record<Field, string | null>>({
@@ -28,6 +49,9 @@ const errors = reactive<Record<Field, string | null>>({
   scheduled_for: null,
   address: null,
   notes: null,
+})
+watch(orders, (value) => {
+  if (value?.list.some((o) => o.id === wanted)) form.order = wanted
 })
 const formError = ref<string | null>(null)
 const submitting = ref(false)
@@ -47,7 +71,7 @@ async function submit() {
         },
       }),
     )
-    await router.push({ name: 'deliveries', query: { status: 'scheduled' } })
+    await router.push({ name: 'deliveries', query: { order: form.order } })
   } catch (e) {
     if (e instanceof ApiError && e.status === 400) {
       for (const key of Object.keys(errors) as Field[]) errors[key] = e.field(key)
@@ -69,7 +93,7 @@ async function submit() {
     <AsyncState
       :status="status"
       :error="error"
-      :empty="(orders?.results.length ?? 0) === 0"
+      :empty="(orders?.list.length ?? 0) === 0"
       empty-text="Não há encomendas pagas à espera de entrega."
       @retry="reload"
     >
@@ -83,7 +107,7 @@ async function submit() {
             aria-describedby="order-error"
           >
             <option :value="null" disabled>Escolher…</option>
-            <option v-for="o in orders?.results" :key="o.id" :value="o.id">
+            <option v-for="o in orders?.list" :key="o.id" :value="o.id">
               #{{ o.id }} — cliente {{ o.customer }} — {{ money(o.total) }}
             </option>
           </select>

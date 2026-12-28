@@ -2,7 +2,8 @@
      Cliente: acompanha as entregas das suas encomendas (a API só lhe devolve essas).
      Gestor: vê todas, expede (agendada → em trânsito) e conclui (em trânsito → entregue).
      O estado, o "só em atraso" e a página vivem no URL (?status=in_transit&overdue=true&page=2).
-     Extra do M2: o gestor tem um resumo por estado e as entregas em atraso em destaque. -->
+     Extra do M2: o gestor tem um resumo por estado e as entregas em atraso em destaque.
+     M3: ?order=12 mostra a entrega dessa encomenda e, se ainda não houver, o passo seguinte. -->
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -48,6 +49,11 @@ const overdueOnly = computed({
       query: { ...route.query, overdue: on ? 'true' : undefined, page: undefined },
     }),
 })
+// ?order=12 (vindo das encomendas): só a entrega dessa encomenda.
+const orderId = computed(() => {
+  const n = Number(route.query.order)
+  return Number.isInteger(n) && n > 0 ? n : null
+})
 const page = computed(() => {
   const n = Number(route.query.page)
   return Number.isInteger(n) && n > 0 ? n : 1
@@ -63,6 +69,7 @@ const { data, status, error, reload } = useFetch(() =>
         query: {
           status: statusFilter.value || undefined,
           overdue: overdueOnly.value || undefined,
+          order: orderId.value ?? undefined,
           page: page.value,
         },
       },
@@ -112,7 +119,7 @@ async function advance(delivery: Delivery, step: 'ship' | 'complete') {
     }
     void reloadSummary() // os números do resumo mudaram
   } catch (e) {
-    rowError[delivery.id] = errorMessage(e) // 409: o estado já mudou noutra janela
+    rowError[delivery.id] = errorMessage(e) // 409: já mudou noutra janela; 403: já não é gestor
   } finally {
     busy.value = null
   }
@@ -137,7 +144,11 @@ async function advance(delivery: Delivery, step: 'ship' | 'complete') {
       </li>
     </ul>
 
-    <div class="filters">
+    <p v-if="orderId">
+      A entrega da encomenda #{{ orderId }}.
+      <RouterLink :to="{ name: 'deliveries' }">Ver todas as entregas</RouterLink>
+    </p>
+    <div v-else class="filters">
       <label class="filter">
         Estado
         <select v-model="statusFilter" name="status">
@@ -164,6 +175,13 @@ async function advance(delivery: Delivery, step: 'ship' | 'complete') {
       "
       @retry="reload"
     >
+      <template v-if="orderId" #empty>
+        <p>A encomenda #{{ orderId }} ainda não tem uma entrega agendada.</p>
+        <RouterLink v-if="auth.isGestor" :to="{ name: 'new-delivery', query: { order: orderId } }">
+          Agendar a entrega
+        </RouterLink>
+        <p v-else>Recebes um email assim que o stand marcar a data.</p>
+      </template>
       <table>
         <thead>
           <tr>

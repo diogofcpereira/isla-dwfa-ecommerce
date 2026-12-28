@@ -115,4 +115,46 @@ describe('DeliveriesView', () => {
     expect(new URL(requestAt(fetch, 1).url).searchParams.get('overdue')).toBe('true')
     expect(wrapper.find('tbody').text()).toContain('Em atraso')
   })
+
+  // ---- M3: o que a API recusa e o que acontece quando ela não responde ----
+  it('um 403 (deixou de ser gestor a meio) aparece na linha e a entrega não muda', async () => {
+    const detail = 'Não tens permissão para fazer isto.'
+    stubFetch(
+      json(page([scheduled])),
+      json(summary),
+      json({ title: 'Forbidden', status: 403, detail }, 403),
+    )
+    const { wrapper } = await mountAs('gestor', ['gestores'])
+
+    await wrapper.find('tbody button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('tbody [role="alert"]').text()).toBe(detail)
+    expect(wrapper.find('tbody').text()).toContain('Agendada')
+    expect(wrapper.find('tbody button').attributes('disabled')).toBeUndefined()
+  })
+
+  it('com a API em baixo mostra o erro, e "Tentar de novo" recupera a lista', async () => {
+    const fetch = stubFetch(new Response('', { status: 502 }), json(page([scheduled])))
+    const { wrapper } = await mountAs('ana', [], '/deliveries?status=scheduled')
+
+    expect(wrapper.find('[role="alert"]').text()).toContain('A API não está a responder')
+    expect(wrapper.find('table').exists()).toBe(false)
+    await wrapper.find('[role="alert"] button').trigger('click')
+    await flushPromises()
+
+    expect(new URL(requestAt(fetch, 1).url).searchParams.get('status')).toBe('scheduled')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.find('tbody').text()).toContain('Rua das Flores, 10, Porto')
+  })
+
+  it('?order=12 sem entrega: o gestor segue para o agendamento dessa encomenda', async () => {
+    const fetch = stubFetch(json(page([])), json(summary))
+    const { wrapper } = await mountAs('gestor', ['gestores'], '/deliveries?order=12')
+
+    expect(new URL(requestAt(fetch, 0).url).searchParams.get('order')).toBe('12')
+    expect(wrapper.text()).toContain('A encomenda #12 ainda não tem uma entrega agendada.')
+    const link = wrapper.findAll('a').find((a) => a.text() === 'Agendar a entrega')!
+    expect(link.attributes('href')).toContain('order=12')
+  })
 })
