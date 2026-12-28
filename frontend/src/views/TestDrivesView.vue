@@ -2,13 +2,17 @@
      Cliente: marca um test drive (viatura + dia + hora certa) e cancela os seus.
      Gestor: vê todos, confirma ou recusa os pedidos, e pesquisa por viatura ou cliente.
      A pesquisa, o estado e a página vivem no URL (?search=golf&status=requested&page=2) —
-     a pesquisa é a correção do M1 (search_fields no TestDriveViewSet). -->
+     a pesquisa é a correção do M1 (search_fields no TestDriveViewSet).
+     M3: a viatura escolhe-se com pesquisa remota (antes só apareciam as primeiras 20); um
+     horário ocupado aparece sempre no campo da hora, seja 400 ou 409; e, se o estado de uma
+     marcação já mudou, a lista atualiza-se. -->
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError, api, errorMessage, unwrap } from '@/api/client'
 import AsyncState from '@/components/AsyncState.vue'
+import CarPicker from '@/components/CarPicker.vue'
 import StatusBadge, { type Tone } from '@/components/StatusBadge.vue'
 import { useFetch } from '@/composables/useFetch'
 import { useAuth } from '@/stores/auth'
@@ -75,20 +79,7 @@ const drives = computed(() => data.value?.results ?? [])
 const pages = computed(() => Math.max(1, Math.ceil((data.value?.count ?? 0) / PAGE_SIZE)))
 
 // ---- marcar (cliente) ----
-const cars = ref<Car[]>([])
-async function loadCars() {
-  try {
-    const result = await unwrap(
-      api.GET('/api/v1/cars/', { params: { query: { is_active: true } } }),
-    )
-    cars.value = result.results
-  } catch {
-    cars.value = [] // o formulário mostra "sem viaturas"; a lista continua a funcionar
-  }
-}
-if (!auth.isGestor) void loadCars()
-
-const form = reactive({ car: null as number | null, day: '', hour: 10, notes: '' })
+const form = reactive({ car: null as Car | null, day: '', hour: 10, notes: '' })
 const errors = reactive<Record<Field, string | null>>({
   car: null,
   scheduled_for: null,
@@ -107,10 +98,15 @@ async function book() {
   submitting.value = true
   notice.value = formError.value = null
   for (const key of Object.keys(errors) as Field[]) errors[key] = null
+  if (!form.car) {
+    errors.car = 'Escolhe uma viatura da lista.'
+    submitting.value = false
+    return
+  }
   try {
     const created = await unwrap(
       api.POST('/api/v1/test-drives/', {
-        body: { car: form.car ?? 0, scheduled_for: scheduledFor(), notes: form.notes },
+        body: { car: form.car.id, scheduled_for: scheduledFor(), notes: form.notes },
       }),
     )
     notice.value = `Pedido enviado: ${created.car_name}, ${dateTime(created.scheduled_for)}.`
@@ -120,8 +116,12 @@ async function book() {
     if (e instanceof ApiError && e.status === 400) {
       for (const key of Object.keys(errors) as Field[]) errors[key] = e.field(key)
       if (!Object.values(errors).some(Boolean)) formError.value = e.detail
+    } else if (e instanceof ApiError && e.status === 409) {
+      // Outro cliente ficou com o horário entre a verificação e a gravação. Para quem marca é o
+      // mesmo problema que o 400 de cima: muda-se a hora, e o resto do formulário fica.
+      errors.scheduled_for = e.detail
     } else {
-      formError.value = errorMessage(e) // 409: outro cliente marcou o mesmo horário agora
+      formError.value = errorMessage(e)
     }
   } finally {
     submitting.value = false
@@ -148,7 +148,10 @@ async function act(drive: TestDrive, action: Action) {
       data.value.results = data.value.results.map((d) => (d.id === updated.id ? updated : d))
     }
   } catch (e) {
-    rowError[drive.id] = errorMessage(e) // 409: o estado já não o permite
+    rowError[drive.id] = errorMessage(e)
+    // 409: o cliente cancelou, ou outro gestor decidiu primeiro. A linha está desatualizada:
+    // volta-se a pedir a lista, e a mensagem fica à vista por cima do estado novo.
+    if (e instanceof ApiError && e.status === 409) await reload()
   } finally {
     busy.value = null
   }
@@ -161,21 +164,7 @@ async function act(drive: TestDrive, action: Action) {
 
     <form v-if="!auth.isGestor" class="card" novalidate @submit.prevent="book">
       <h2>Marcar um test drive</h2>
-      <label>
-        Viatura
-        <select
-          v-model="form.car"
-          name="car"
-          :aria-invalid="errors.car !== null"
-          aria-describedby="car-error"
-        >
-          <option :value="null" disabled>Escolher…</option>
-          <option v-for="car in cars" :key="car.id" :value="car.id">
-            {{ car.brand_name }} {{ car.model }} {{ car.version }}
-          </option>
-        </select>
-      </label>
-      <p v-if="errors.car" id="car-error" class="field-error">{{ errors.car }}</p>
+      <CarPicker v-model="form.car" name="car" :error="errors.car" />
 
       <div class="row">
         <label>

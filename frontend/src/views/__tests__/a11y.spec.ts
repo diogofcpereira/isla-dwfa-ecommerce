@@ -110,7 +110,7 @@ describe('acessibilidade (axe-core)', () => {
 
   it('test drives do cliente, com o formulário de marcação', async () => {
     loginAs('ana')
-    stubFetch(json(page([])), json(page([golf])))
+    stubFetch(json(page([])))
     const wrapper = await mountScreen(TestDrivesView, '/test-drives', 'test-drives')
 
     expect(wrapper.find('form.card').exists()).toBe(true)
