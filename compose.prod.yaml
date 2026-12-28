@@ -1,10 +1,27 @@
 # compose.prod.yaml — a aplicação completa, como em produção, num clone limpo:
 #   cp .env.example .env
-#   docker compose -f compose.prod.yaml up --build -d
-#   docker compose -f compose.prod.yaml exec backend python manage.py migrate
+#   docker compose -f compose.prod.yaml up --build -d --wait
 #   docker compose -f compose.prod.yaml exec backend python manage.py seed
 #   → http://localhost   (WEB_PORT=8080 no .env se a porta 80 estiver ocupada)
+# M3: as migrações correm no arranque do backend, e há mais dois serviços: redis e worker.
+#
+#   db ─┐
+#       ├─► backend (migra, depois Gunicorn) ─► web (Nginx: SPA + proxy) ─► http://localhost
+#   redis ─┘        └─► worker (Celery): recibos por email e exportações
 name: drivenow-prod # projeto próprio: não toca nos contentores nem no volume do compose.yaml (dev)
+
+# O backend e o worker são a mesma imagem e a mesma configuração, com comandos diferentes.
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  env_file: .env # SECRET_KEY, ALLOWED_HOSTS, DJANGO_HTTPS…
+  environment: &app-environment
+    # Estes ganham ao .env: o .env serve o dev (settings.dev, base de dados e Redis em localhost).
+    DJANGO_SETTINGS_MODULE: config.settings.prod
+    DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379
+  restart: unless-stopped
 
 services:
   db:
@@ -23,22 +40,31 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # A fila do Celery, os resultados das tarefas e a cache. appendonly: a fila fica em disco,
+  # por isso um recibo à espera de ser enviado sobrevive a um restart do Redis.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    env_file: .env # SECRET_KEY, ALLOWED_HOSTS, DJANGO_HTTPS…
-    environment:
-      # Estes ganham ao .env: o .env serve o dev (settings.dev, base de dados em localhost).
-      DJANGO_SETTINGS_MODULE: config.settings.prod
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    <<: *app
     volumes:
       - static:/app/staticfiles
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     healthcheck:
-      # /api/health/ responde 200 só se a app falar com o PostgreSQL (503 se não).
+      # /api/health/ responde 200 só se a app falar com o PostgreSQL e com o Redis (503 se não).
       test:
         - CMD
         - python
@@ -47,8 +73,24 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 15s
-    restart: unless-stopped
+      start_period: 40s # as migrações correm antes do Gunicorn
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency", "2"]
+    depends_on:
+      backend:
+        condition: service_healthy # as tabelas já existem: só o backend corre as migrações
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # Pergunta a este worker, pela fila, se está vivo ("pong").
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME -t 5"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    stop_grace_period: 30s # acaba a tarefa em curso antes de parar
 
   web:
     build:
@@ -70,4 +112,5 @@ services:
 
 volumes:
   pgdata: {}
+  redisdata: {}
   static: {}

@@ -93,7 +93,7 @@ jobs:
       - run: npm run build-only
 
   # M2 (extra): o mesmo arranque que o professor faz num clone limpo, em cada push.
-  # Constrói as imagens, sobe o compose.prod.yaml, migra, semeia e testa por HTTP.
+  # Constrói as imagens, sobe o compose.prod.yaml (M3: com o Redis e o worker), semeia e testa.
   docker:
     runs-on: ubuntu-latest
     needs: [test, frontend]
@@ -105,9 +105,10 @@ jobs:
         run: cp .env.example .env
       - name: Construir e arrancar (espera pelos healthchecks)
         run: $COMPOSE up --build -d --wait
-      - name: Migrar e semear
+      # M3: as migrações correm no arranque do backend; o seed é o único comando à mão.
+      - name: Semear (as migrações já correram no arranque)
         run: |
-          $COMPOSE exec -T backend python manage.py migrate --noinput
+          $COMPOSE exec -T backend python manage.py migrate --check
           $COMPOSE exec -T backend python manage.py seed
       - name: check --deploy com HTTPS ligado (o que valeria num deploy a sério)
         run: $COMPOSE exec -T -e DJANGO_HTTPS=True backend python manage.py check --deploy --fail-level WARNING
@@ -116,7 +117,7 @@ jobs:
           set -e
           curl -fsS http://localhost/ | grep -q '<div id="app"></div>'
           curl -fsS http://localhost/cars/7 | grep -q '<div id="app"></div>'   # F5 numa rota da SPA
-          curl -fsS http://localhost/api/health/ | grep -q '"db": "ok"'
+          curl -fsS http://localhost/api/health/ | grep -q '"db": "ok", "redis": "ok"'
           curl -fsS 'http://localhost/api/v1/cars/?search=golf' | grep -q '"count"'
           curl -fsS -X POST http://localhost/api/v1/auth/token/ \
             -H 'Content-Type: application/json' \
@@ -124,6 +125,12 @@ jobs:
           curl -fsSI http://localhost/ | grep -qi '^x-frame-options: DENY'
           curl -fsSI http://localhost/cars/7 | grep -qi "^content-security-policy: default-src 'self'"
           echo "Tudo a responder."
+      # M3: o worker responde pela fila, e cada pedido deixa uma linha de JSON nos logs.
+      - name: Worker vivo e logs em JSON
+        run: |
+          set -e
+          $COMPOSE exec -T worker celery -A config inspect ping | grep -q pong
+          $COMPOSE logs --no-log-prefix backend | grep '"event": "request"' | tail -1 | python3 -m json.tool
       # M2 (extra · e2e): o percurso de um utilizador num Chromium a sério, contra estes
       # contentores (a SPA servida pelo Nginx, a API, a base de dados e o seed).
       - uses: actions/setup-node@v4

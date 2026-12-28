@@ -69,7 +69,7 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "DriveNow API",
-    "VERSION": "2.0.0",  # M2: a SPA passa a gerar os tipos a partir deste schema
+    "VERSION": "3.0.0",  # M2: a SPA gera os tipos a partir deste schema; M3: recibo e exportação
     # M2: um componente para o pedido (…Request) e outro para a resposta, para o
     # openapi-typescript saber que id, status, total… só existem na resposta.
     "COMPONENT_SPLIT_REQUEST": True,
@@ -149,6 +149,34 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # M2 (extra): o remetente dos emails ao cliente sobre as entregas (deliveries/notifications.py).
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="DriveNow <entregas@drivenow.example>")
+
+# M3: o Redis tem dois papéis, em bases separadas para um FLUSHDB da cache não apagar a fila.
+#   /0 → a fila do Celery e o resultado das tarefas; /1 → a cache do Django
+REDIS_URL = env("REDIS_URL", default="redis://localhost:6379")
+
+# Celery (config/celery.py lê tudo o que começa por CELERY_)
+CELERY_BROKER_URL = f"{REDIS_URL}/0"
+CELERY_RESULT_BACKEND = f"{REDIS_URL}/0"
+CELERY_TASK_ACKS_LATE = True  # confirma a mensagem só quando a tarefa acaba
+CELERY_TASK_SOFT_TIME_LIMIT = 240  # segundos: exceção dentro da tarefa
+CELERY_TASK_TIME_LIMIT = 300  # segundos: o worker mata a tarefa
+# Com o Redis em baixo, desiste depressa. Por omissão são 20 tentativas, uma por segundo: quem
+# pagasse nesse momento ficava 19 segundos à espera da resposta.
+CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"retry_policy": {"max_retries": 1}}
+CELERY_RESULT_EXPIRES = 3600  # o estado e o resultado de uma tarefa ficam 1 h no Redis
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True  # o worker espera pelo Redis ao arrancar
+CELERY_WORKER_HIJACK_ROOT_LOGGER = False  # os logs do worker usam o LOGGING de baixo (JSON)
+CELERY_WORKER_REDIRECT_STDOUTS = False  # os emails da consola saem legíveis, fora do JSON
+CELERY_TIMEZONE = TIME_ZONE
+
+# A cache é partilhada pelos 3 processos do Gunicorn e pelo worker: o limite de tentativas de
+# login passa a contar por IP e não por processo (com a cache em memória eram 3 × 10/minuto).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": f"{REDIS_URL}/1",
+    }
+}
 
 # Ficha 03 · Parte 1: tempos de vida e rotação dos tokens
 SIMPLE_JWT = {
