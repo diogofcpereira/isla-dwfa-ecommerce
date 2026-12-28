@@ -20,6 +20,8 @@ export type OrderLine = Schemas['OrderLine']
 export type OrderStatus = Schemas['OrderStatusEnum'] // 'pending' | 'paid' | 'delivered' | 'cancelled'
 export type PaymentMethod = Schemas['MethodEnum'] // 'transfer' | 'financing' | 'card' | 'mbway'
 
+export type TaskStatus = Schemas['TaskStatus'] // M3: o estado de uma exportação
+
 // ---- recursos do M1 (um por membro) ----
 export type Delivery = Schemas['Delivery'] // Diogo
 export type DeliveryStatus = Schemas['DeliveryStatusEnum'] // 'scheduled' | 'in_transit' | 'delivered'

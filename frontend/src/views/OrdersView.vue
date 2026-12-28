@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError, api, errorMessage, unwrap } from '@/api/client'
 import AsyncState from '@/components/AsyncState.vue'
+import ExportOrders from '@/components/ExportOrders.vue'
 import StatusBadge, { type Tone } from '@/components/StatusBadge.vue'
 import { useFetch } from '@/composables/useFetch'
 import { usePolling } from '@/composables/usePolling'
@@ -166,6 +167,9 @@ async function remove(order: Order) {
         <option v-for="(s, value) in STATUS" :key="value" :value="value">{{ s.label }}</option>
       </select>
     </label>
+
+    <!-- M3 (Filipe): exporta as encomendas do filtro escolhido, sem parar a lista. -->
+    <ExportOrders v-if="orders.length > 0" :status="statusFilter" />
 
     <p v-if="notice" role="status" class="notice">{{ notice }}</p>
     <p v-else-if="typeof route.query.created === 'string'" role="status" class="notice">
