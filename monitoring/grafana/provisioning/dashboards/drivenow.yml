@@ -1,0 +1,7 @@
+# Os painéis vêm dos ficheiros do repositório: mudam com um commit, não à mão no browser.
+apiVersion: 1
+providers:
+  - name: DriveNow
+    type: file
+    options:
+      path: /etc/grafana/dashboards

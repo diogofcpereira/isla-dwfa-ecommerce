@@ -1,12 +1,13 @@
 """Ficha 06: uma linha por pedido, com quanto demorou e quantas queries fez.
 
-Copiado de aula-09/core/middleware.py (dwfa-2627-solucoes), sem as duas linhas da métrica
-REQUEST_DB_QUERIES: o grupo escolheu o log estruturado (Parte 3, opção B).
+Copiado de aula-09/core/middleware.py (dwfa-2627-solucoes). Na ficha, o grupo escolheu só o log
+estruturado (Parte 3, opção B); no M3 os mesmos números vão também para o Prometheus.
 
 Mede cada pedido (duração total, número de queries e tempo na base de dados) e:
   1. escreve uma linha de log estruturada (core.logs.JsonFormatter com LOG_JSON=true);
   2. devolve o cabeçalho Server-Timing (no browser: DevTools → Network → Timing);
-  3. devolve o X-Request-ID, o id que aparece na linha de log desse pedido.
+  3. devolve o X-Request-ID, o id que aparece na linha de log desse pedido;
+  4. soma-os às métricas do /metrics (core/metrics.py).
 Funciona com DEBUG=False: usa connection.execute_wrapper, não connection.queries.
 """
 
@@ -15,6 +16,8 @@ import uuid
 from time import perf_counter
 
 from django.db import connection
+
+from .metrics import record_request
 
 logger = logging.getLogger("drivenow.request")
 
@@ -71,6 +74,9 @@ class RequestLogMiddleware:
                 # O id, nunca o email nem o nome: os logs não são sítio para dados pessoais.
                 "user_id": user.pk if user is not None and user.is_authenticated else None,
             },
+        )
+        record_request(
+            request.method, view, response.status_code, duration_ms / 1000, counter.count
         )
         response["X-Request-ID"] = request_id
         response["Server-Timing"] = (

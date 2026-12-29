@@ -2419,6 +2419,11 @@ components:
           type: string
           format: date-time
           readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         items:
           type: array
           items:
@@ -2436,6 +2441,7 @@ components:
       required:
       - created_at
       - customer
+      - expires_at
       - id
       - items
       - receipt_sent_at

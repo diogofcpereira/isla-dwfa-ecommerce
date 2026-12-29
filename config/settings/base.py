@@ -9,6 +9,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -171,6 +172,18 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True  # o worker espera pelo Redis a
 CELERY_WORKER_HIJACK_ROOT_LOGGER = False  # os logs do worker usam o LOGGING de baixo (JSON)
 CELERY_WORKER_REDIRECT_STDOUTS = False  # os emails da consola saem legíveis, fora do JSON
 CELERY_TIMEZONE = TIME_ZONE
+
+# M3 (extra): uma encomenda por pagar tem as viaturas reservadas. Ao fim deste prazo é cancelada
+# e o stock volta. O serviço "beat" do Compose põe a tarefa na fila de 15 em 15 minutos.
+ORDER_EXPIRES_HOURS = env.int("ORDER_EXPIRES_HOURS", default=48)
+CELERY_BEAT_SCHEDULE = {
+    "expire-pending-orders": {
+        "task": "shop.tasks.expire_pending_orders",
+        "schedule": crontab(minute="*/15"),
+        # Se o worker esteve parado, não corre uma vez por cada quarto de hora perdido.
+        "options": {"expires": 14 * 60},
+    },
+}
 
 # A cache é partilhada pelos 3 processos do Gunicorn e pelo worker: o limite de tentativas de
 # login passa a contar por IP e não por processo (com a cache em memória eram 3 × 10/minuto).

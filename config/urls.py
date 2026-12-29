@@ -5,6 +5,7 @@ from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from accounts.views import LogoutView, MeView, ThrottledTokenView
+from core.metrics import metrics
 from core.views import health
 from deliveries.views import DeliveryViewSet
 from reviews.views import ReviewViewSet
@@ -26,6 +27,7 @@ router.register("test-drives", TestDriveViewSet)  # M1 · recurso do Rúben
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health, name="health"),
+    path("metrics", metrics, name="metrics"),  # M3: só na rede interna (o Nginx não o expõe)
     path("api/v1/", include(router.urls)),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),

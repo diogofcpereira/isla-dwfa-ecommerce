@@ -3,11 +3,14 @@
 #   docker compose -f compose.prod.yaml up --build -d --wait
 #   docker compose -f compose.prod.yaml exec backend python manage.py seed
 #   → http://localhost   (WEB_PORT=8080 no .env se a porta 80 estiver ocupada)
-# M3: as migrações correm no arranque do backend, e há mais dois serviços: redis e worker.
+# M3: as migrações correm no arranque do backend, e há mais três serviços: redis, worker e beat.
+# Com o painel (Prometheus e Grafana, http://localhost:3000):
+#   docker compose -f compose.prod.yaml --profile monitoring up -d --wait
 #
 #   db ─┐
 #       ├─► backend (migra, depois Gunicorn) ─► web (Nginx: SPA + proxy) ─► http://localhost
-#   redis ─┘        └─► worker (Celery): recibos por email e exportações
+#   redis ─┘        ├─► worker (Celery): recibos por email e exportações
+#                   └─► beat (Celery): de 15 em 15 min, encomendas por pagar fora do prazo
 name: drivenow-prod # projeto próprio: não toca nos contentores nem no volume do compose.yaml (dev)
 
 # O backend e o worker são a mesma imagem e a mesma configuração, com comandos diferentes.
@@ -21,6 +24,7 @@ x-app: &app
     DJANGO_SETTINGS_MODULE: config.settings.prod
     DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     REDIS_URL: redis://redis:6379
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS},backend # "backend" é o nome por que o Prometheus o chama
   restart: unless-stopped
 
 services:
@@ -92,6 +96,17 @@ services:
       start_period: 30s
     stop_grace_period: 30s # acaba a tarefa em curso antes de parar
 
+  # O relógio (extra do M3): de 15 em 15 minutos põe na fila o cancelamento das encomendas por
+  # pagar fora do prazo. Só pode haver um beat: dois punham cada tarefa na fila duas vezes.
+  beat:
+    <<: *app
+    command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule", "/tmp/celerybeat"]
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   web:
     build:
       context: ./frontend
@@ -110,7 +125,53 @@ services:
       retries: 6
     restart: unless-stopped
 
+  # ---- Painel e alertas (extra do M3): só arrancam com --profile monitoring ----
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheusdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090" # só neste computador
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    profiles: [monitoring]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-drivenow-demo-2026}
+      GF_AUTH_ANONYMOUS_ENABLED: "true" # ver o painel sem login; só leitura
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/drivenow.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
 volumes:
+  prometheusdata: {}
   pgdata: {}
   redisdata: {}
   static: {}

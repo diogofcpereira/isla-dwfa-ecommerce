@@ -31,6 +31,7 @@ export const testOrder = (change: Partial<Order> = {}): Order => ({
   customer: 1,
   status: 'pending',
   created_at: '2026-11-20T10:00:00Z',
+  expires_at: '2026-11-22T10:00:00Z',
   items: [{ id: 1, car: 1, car_name: 'Volkswagen Golf', quantity: 1, unit_price: '32500.00' }],
   total: '32500.00',
   receipt_sent_at: null,

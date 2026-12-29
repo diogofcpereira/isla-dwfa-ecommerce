@@ -198,6 +198,10 @@ async function cancel(order: Order) {
           </li>
         </ul>
 
+        <p v-if="order.expires_at" class="muted">
+          Paga até {{ dateTime(order.expires_at) }}. Depois disso a encomenda é cancelada e as
+          viaturas voltam ao stock.
+        </p>
         <div v-if="order.status === 'pending'" class="actions">
           <label>
             Pagamento

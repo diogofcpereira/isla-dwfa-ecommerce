@@ -20,3 +20,10 @@ await useAuth().bootstrap() // top-level await: o Vite suporta
 
 app.use(router)
 app.mount('#app')
+
+// M3 (extra): a aplicação instalável. Só no build de produção: em dev, o Vite serve os ficheiros.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {
+    // Sem service worker (ex.: janela privada) a aplicação funciona na mesma, só que com rede.
+  })
+}

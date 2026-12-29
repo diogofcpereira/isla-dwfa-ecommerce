@@ -2,11 +2,25 @@
 import { nextTick, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
+import InstallButton from '@/components/InstallButton.vue'
+import { useOnline } from '@/composables/useOnline'
 import { useAuth } from '@/stores/auth'
 
 const auth = useAuth()
 const route = useRoute()
 const router = useRouter()
+
+// M3: sem rede, a aplicação instalada abre na mesma, mas não consegue renovar a sessão. Quando
+// a rede volta, recupera-a com o refresh guardado, sem pedir a password outra vez.
+const online = useOnline()
+watch(online, async (on) => {
+  if (!on || auth.isLoggedIn || !auth.refresh) return
+  await auth.bootstrap()
+  const next = route.query.next
+  if (auth.isLoggedIn && route.name === 'login') {
+    await router.push(typeof next === 'string' && /^\/(?!\/)/.test(next) ? next : { name: 'cars' })
+  }
+})
 
 // A sessão acabou (Sair, ou a renovação do token falhou) num ecrã privado → /login.
 // O guard só corre quando se navega; isto cobre o caso de já lá estarmos.
@@ -48,8 +62,12 @@ router.afterEach((to, from) => {
         <button type="button" @click="auth.logout()">Sair</button>
       </template>
       <RouterLink v-else :to="{ name: 'login' }">Entrar</RouterLink>
+      <InstallButton />
     </nav>
   </header>
+  <p v-if="!online" role="status" class="offline">
+    Sem ligação à internet. Os dados voltam a carregar quando a rede voltar.
+  </p>
 
   <main id="conteudo" ref="main" class="content" tabindex="-1">
     <RouterView />
@@ -82,6 +100,12 @@ router.afterEach((to, from) => {
   padding: 0.75rem 1.5rem;
   border-bottom: 1px solid #ddd;
   background: #fff;
+}
+.offline {
+  margin: 0;
+  padding: 0.5rem 1.5rem;
+  background: #fff4d6;
+  color: #5c4400;
 }
 .brand {
   font-weight: 700;
