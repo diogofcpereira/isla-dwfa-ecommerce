@@ -19,7 +19,11 @@ export function watchErrors(page: Page): string[] {
   return errors
 }
 
-/** Preenche o formulário de login (a página já tem de estar em /login). */
+/**
+ * Preenche o formulário de login (a página já tem de estar em /login).
+ * A API aceita 10 logins por minuto por IP e a suite faz 7: duas corridas no mesmo minuto dão
+ * 429 na segunda. É a proteção a funcionar; espera-se um minuto.
+ */
 export async function signIn(page: Page, username: string) {
   await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
   await page.getByLabel('Utilizador').fill(username)
