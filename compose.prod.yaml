@@ -3,13 +3,14 @@
 #   docker compose -f compose.prod.yaml up --build -d --wait
 #   docker compose -f compose.prod.yaml exec backend python manage.py seed
 #   → http://localhost   (WEB_PORT=8080 no .env se a porta 80 estiver ocupada)
-# M3: as migrações correm no arranque do backend, e há mais dois serviços: redis e worker.
+# M3: as migrações correm no arranque do backend, e há mais três serviços: redis, worker e beat.
 # Com o painel (Prometheus e Grafana, http://localhost:3000):
 #   docker compose -f compose.prod.yaml --profile monitoring up -d --wait
 #
 #   db ─┐
 #       ├─► backend (migra, depois Gunicorn) ─► web (Nginx: SPA + proxy) ─► http://localhost
-#   redis ─┘        └─► worker (Celery): recibos por email e exportações
+#   redis ─┘        ├─► worker (Celery): recibos por email e exportações
+#                   └─► beat (Celery): de 15 em 15 min, encomendas por pagar fora do prazo
 name: drivenow-prod # projeto próprio: não toca nos contentores nem no volume do compose.yaml (dev)
 
 # O backend e o worker são a mesma imagem e a mesma configuração, com comandos diferentes.
@@ -94,6 +95,17 @@ services:
       retries: 3
       start_period: 30s
     stop_grace_period: 30s # acaba a tarefa em curso antes de parar
+
+  # O relógio (extra do M3): de 15 em 15 minutos põe na fila o cancelamento das encomendas por
+  # pagar fora do prazo. Só pode haver um beat: dois punham cada tarefa na fila duas vezes.
+  beat:
+    <<: *app
+    command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule", "/tmp/celerybeat"]
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   web:
     build:

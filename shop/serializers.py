@@ -151,9 +151,21 @@ class OrderSerializer(serializers.ModelSerializer):
         source="payment.receipt_sent_at", read_only=True, allow_null=True
     )
 
+    # M3 (extra): até quando se pode pagar; null se a encomenda já não estiver pendente.
+    expires_at = serializers.DateTimeField(read_only=True, allow_null=True)
+
     class Meta:
         model = Order
-        fields = ["id", "customer", "status", "created_at", "items", "total", "receipt_sent_at"]
+        fields = [
+            "id",
+            "customer",
+            "status",
+            "created_at",
+            "expires_at",
+            "items",
+            "total",
+            "receipt_sent_at",
+        ]
         # Tudo o que é o servidor a decidir:
         # - customer: vem do utilizador autenticado (OrderViewSet.perform_create);
         # - status: só muda através de ações como /pay/;

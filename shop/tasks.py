@@ -6,9 +6,11 @@ enfileira depois do commit (senão o worker procura uma encomenda que ainda não
 """
 
 import logging
+from datetime import timedelta
 from smtplib import SMTPException
 
 from celery import shared_task
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.mail import send_mail
@@ -18,8 +20,9 @@ from kombu.exceptions import OperationalError as BrokerDown
 from redis.exceptions import RedisError
 
 from .exports import TTL, file_key, orders_csv
-from .models import Payment
+from .models import Order, Payment
 from .queries import order_total, visible_orders
+from .services import Conflict, cancel_order
 
 logger = logging.getLogger("drivenow.orders")
 
@@ -137,3 +140,27 @@ def export_orders(self, user_id: int, status: str | None = None) -> dict:
     cache.set(file_key(self.request.id), content, TTL)
     logger.info("orders_exported", extra={"user_id": user_id, "rows": total, "status": status})
     return {"rows": total}
+
+
+EXPIRE_BATCH = 500  # por corrida: um atraso grande resolve-se em várias, sem uma tarefa de horas
+
+
+@shared_task
+def expire_pending_orders() -> int:
+    """Cancela as encomendas por pagar fora do prazo e devolve o stock (M3, extra do Diogo).
+
+    Cada encomenda na sua transação: uma que falhe não desfaz as outras. O cancel_order bloqueia
+    a linha e volta a ver o estado, por isso uma encomenda paga neste instante não é cancelada.
+    """
+    limit = timezone.now() - timedelta(hours=settings.ORDER_EXPIRES_HOURS)
+    late = Order.objects.filter(status=Order.Status.PENDING, created_at__lt=limit)
+    cancelled = []
+    for order in late.order_by("created_at")[:EXPIRE_BATCH]:
+        try:
+            cancel_order(order)
+        except Conflict:
+            continue  # paga ou cancelada entre a leitura e o bloqueio
+        cancelled.append(order.pk)
+    if cancelled:
+        logger.info("orders_expired", extra={"count": len(cancelled), "order_ids": cancelled})
+    return len(cancelled)

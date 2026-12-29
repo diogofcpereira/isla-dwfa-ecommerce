@@ -6,6 +6,8 @@ deliberado e um `related_name`; as regras que a base de dados consegue garantir 
 em constraints, não só no código.
 """
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -105,6 +107,13 @@ class Order(models.Model):
 
     def __str__(self):
         return f"Encomenda #{self.pk}"
+
+    @property
+    def expires_at(self):
+        """Até quando se pode pagar (M3). None se já não estiver pendente."""
+        if self.status != self.Status.PENDING:
+            return None
+        return self.created_at + timedelta(hours=settings.ORDER_EXPIRES_HOURS)
 
 
 class OrderItem(models.Model):

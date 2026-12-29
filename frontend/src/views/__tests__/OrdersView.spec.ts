@@ -149,4 +149,13 @@ describe('OrdersView', () => {
 
     expect(wrapper.find('article [role="alert"]').text()).toBe(detail)
   })
+
+  it('uma encomenda pendente diz até quando se pode pagar; uma cancelada já não', async () => {
+    stubFetch(json(page([pending, testOrder({ id: 29, status: 'cancelled', expires_at: null })])))
+    const wrapper = await mountOrders()
+    const [open, closed] = wrapper.findAll('article')
+
+    expect(open!.text()).toContain('Paga até 22/11/26')
+    expect(closed!.text()).not.toContain('Paga até')
+  })
 })

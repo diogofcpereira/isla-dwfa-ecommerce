@@ -896,6 +896,8 @@ export interface components {
             readonly status: components["schemas"]["OrderStatusEnum"];
             /** Format: date-time */
             readonly created_at: string;
+            /** Format: date-time */
+            readonly expires_at: string | null;
             items: components["schemas"]["OrderLine"][];
             /** Format: decimal */
             readonly total: string;
