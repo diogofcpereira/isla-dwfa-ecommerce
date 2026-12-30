@@ -1,0 +1,590 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+% Hifenização portuguesa e texto do PDF pesquisável com acentos; o aspeto da template não muda.
+\usepackage[T1]{fontenc}
+\makeatletter
+\AtBeginDocument{\ifdefined\l@portuguese\language\l@portuguese\fi}
+\makeatother
+\begin{document}
+
+\title{Com 50 utilizadores em simultâneo, um só pedido GraphQL carrega o ecrã
+das 20 encomendas com menos de metade dos bytes dos 21 pedidos REST, sem piorar
+o p95?\\}
+% Título alternativo, com os dois cenários (recomendado: ver o guião, Passo 6):
+%\title{Um só pedido em vez de 21: REST por recursos, REST dedicada e GraphQL no ecrã de
+%encomendas de uma SPA, com 10 e com 50 utilizadores}
+%{\footnotesize \textsuperscript{*}Note: Sub-titles are not captured in Xplore and
+%should not be used}
+%\thanks{Identify applicable funding agency here. If none, delete this.}
+%}
+
+\author{\IEEEauthorblockN{1\textsuperscript{st} Diogo Pereira}
+\IEEEauthorblockA{\textit{Mestrado em Engenharia Informática} \\
+\textit{ISLA Gaia}\\
+Vila Nova de Gaia, Portugal \\
+a22604547}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Filipe Cardoso}
+\IEEEauthorblockA{\textit{Mestrado em Engenharia Informática} \\
+\textit{ISLA Gaia}\\
+Vila Nova de Gaia, Portugal \\
+a22601943}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Rúben Afonso}
+\IEEEauthorblockA{\textit{Mestrado em Engenharia Informática} \\
+\textit{ISLA Gaia}\\
+Vila Nova de Gaia, Portugal \\
+a22605044}
+}
+
+% Números dos resultados: escritos por research/tables.py --into. Não editar à mão.
+% <gerado:numeros>
+\newcommand{\NRuns}{\textbf{??}}
+\newcommand{\NEncomendas}{\textbf{??}}
+\newcommand{\NEcras}{\textbf{??}}
+\newcommand{\NExecucoes}{\textbf{??}}
+\newcommand{\PreFator}{\textbf{??}}
+\newcommand{\PreAntesMed}{\textbf{??}}
+\newcommand{\PreIndiceMed}{\textbf{??}}
+\newcommand{\ReqListaA}{\textbf{??}}
+\newcommand{\QListaA}{\textbf{??}}
+\newcommand{\kBListaA}{\textbf{??}}
+\newcommand{\JsonListaA}{\textbf{??}}
+\newcommand{\CpuListaA}{\textbf{??}}
+\newcommand{\QListaB}{\textbf{??}}
+\newcommand{\BDListaB}{\textbf{??}}
+\newcommand{\PyListaB}{\textbf{??}}
+\newcommand{\kBListaB}{\textbf{??}}
+\newcommand{\JsonListaB}{\textbf{??}}
+\newcommand{\CpuListaB}{\textbf{??}}
+\newcommand{\BDListaC}{\textbf{??}}
+\newcommand{\PyListaC}{\textbf{??}}
+\newcommand{\kBListaC}{\textbf{??}}
+\newcommand{\CpuListaC}{\textbf{??}}
+\newcommand{\QListaCzero}{\textbf{??}}
+\newcommand{\ReqDetA}{\textbf{??}}
+\newcommand{\PncDezA}{\textbf{??}}
+\newcommand{\PncDezB}{\textbf{??}}
+\newcommand{\EcrDezB}{\textbf{??}}
+\newcommand{\UtilApiDezB}{\textbf{??}}
+\newcommand{\UtilBDDezB}{\textbf{??}}
+\newcommand{\EsperaDezB}{\textbf{??}}
+\newcommand{\PncDezC}{\textbf{??}}
+\newcommand{\EcrDezC}{\textbf{??}}
+\newcommand{\UtilApiDezC}{\textbf{??}}
+\newcommand{\UtilBDDezC}{\textbf{??}}
+\newcommand{\PncDezCzero}{\textbf{??}}
+\newcommand{\PncCinqA}{\textbf{??}}
+\newcommand{\PncCinqB}{\textbf{??}}
+\newcommand{\EcrCinqB}{\textbf{??}}
+\newcommand{\EsperaCinqB}{\textbf{??}}
+\newcommand{\PncCinqC}{\textbf{??}}
+\newcommand{\EcrCinqC}{\textbf{??}}
+\newcommand{\MedUmB}{\textbf{??}}
+\newcommand{\MedUmC}{\textbf{??}}
+\newcommand{\BytesDezCvsA}{\textbf{??}}
+\newcommand{\DifDezCvsA}{\textbf{??}}
+\newcommand{\ICDezCvsA}{\textbf{??}}
+\newcommand{\BytesDezCvsB}{\textbf{??}}
+\newcommand{\DifDezCvsB}{\textbf{??}}
+\newcommand{\SentidoDezCvsB}{\textbf{??}}
+\newcommand{\ICDezCvsB}{\textbf{??}}
+\newcommand{\SignifDezCvsB}{\textbf{??}}
+\newcommand{\RazaoDezCzerovsC}{\textbf{??}}
+\newcommand{\DifCinqCvsA}{\textbf{??}}
+\newcommand{\ICCinqCvsA}{\textbf{??}}
+\newcommand{\DifCinqCvsB}{\textbf{??}}
+\newcommand{\SentidoCinqCvsB}{\textbf{??}}
+\newcommand{\ICCinqCvsB}{\textbf{??}}
+\newcommand{\SignifCinqCvsB}{\textbf{??}}
+\newcommand{\RazaoCinqCzerovsC}{\textbf{??}}
+\newcommand{\BytesDetCvsA}{\textbf{??}}
+\newcommand{\DifDetCvsA}{\textbf{??}}
+\newcommand{\ICDetCvsA}{\textbf{??}}
+\newcommand{\DifDetCvsB}{\textbf{??}}
+\newcommand{\SentidoDetCvsB}{\textbf{??}}
+\newcommand{\ICDetCvsB}{\textbf{??}}
+\newcommand{\SignifDetCvsB}{\textbf{??}}
+\newcommand{\DifUmCvsB}{\textbf{??}}
+\newcommand{\SentidoUmCvsB}{\textbf{??}}
+\newcommand{\ICUmCvsB}{\textbf{??}}
+\newcommand{\SignifUmCvsB}{\textbf{??}}
+\newcommand{\HipDoisDez}{\textbf{??}}
+\newcommand{\HipTresDez}{\textbf{??}}
+\newcommand{\HipDoisCinq}{\textbf{??}}
+\newcommand{\HipTresCinq}{\textbf{??}}
+\newcommand{\LocBLista}{\textbf{??}}
+\newcommand{\LocBDet}{\textbf{??}}
+\newcommand{\LocCLista}{\textbf{??}}
+\newcommand{\LocCDet}{\textbf{??}}
+\newcommand{\LittleDezB}{\textbf{??}}
+\newcommand{\LittleCinqB}{\textbf{??}}
+% </gerado:numeros>
+
+\maketitle
+
+\begin{abstract}
+Um ecrã de uma SPA que lista encomendas pode obter os dados de três formas: vários recursos REST
+(A), um endpoint REST feito para o ecrã (B) ou uma query GraphQL (C). Este trabalho compara-as na
+API Django do projeto DriveNow, com \NEncomendas{} encomendas, em ambiente de produção e em dois
+cenários com o mesmo peso: 10 e 50 utilizadores em simultâneo, com \NRuns{} execuções por
+variante. O GraphQL recebeu menos \BytesDezCvsA\,\% de bytes do que a REST por recursos e o seu
+p95 ficou \DifDezCvsA\,\% abaixo com 10 utilizadores e \DifCinqCvsA\,\% abaixo com 50. Em relação
+à REST dedicada, os bytes são equivalentes e a diferença de p95 é \SignifDezCvsB{} com 10
+utilizadores (\DifDezCvsB\,\% \SentidoDezCvsB) e \SignifCinqCvsB{} com 50 (\DifCinqCvsB\,\%
+\SentidoCinqCvsB). O ganho vem de pedir num só pedido os campos do ecrã, e não do GraphQL em si.
+Sem o optimizer, o mesmo GraphQL tem um p95 \RazaoDezCzerovsC{} vezes maior com 10 utilizadores.
+\end{abstract}
+
+\begin{IEEEkeywords}
+REST, GraphQL, desempenho de APIs, testes de carga, Django, Strawberry, k6
+\end{IEEEkeywords}
+
+\section{Introdução}
+
+O DriveNow é um stand de automóveis com uma SPA em Vue que consome uma API REST em Django. O ecrã
+de encomendas do gestor mostra 20 encomendas com o cliente, as viaturas e o total. Na API por
+recursos, a lista traz o número do cliente mas não o nome, e a SPA tem de pedir cada cliente à
+parte: $1 + 20 = 21$ pedidos por ecrã. O GraphQL promete resolver isto com um só pedido que
+declara os campos de que precisa~\cite{graphqlspec}; um endpoint REST dedicado ao ecrã também o
+faz, sem mudar de tecnologia.
+
+A decisão do projeto que este estudo resolve é a forma como a SPA deve obter os dados dos ecrãs
+que juntam vários recursos: manter a REST por recursos, acrescentar um endpoint REST por ecrã ou
+introduzir uma API GraphQL. A decisão está em aberto no código: no fim do terceiro marco, a lista
+do gestor mostra ``cliente 1234'', o número, porque mostrar o nome com a API atual custaria os 20
+pedidos adicionais. A escolha deve assentar em medições na própria API, e não em resultados de
+outros sistemas.
+
+Assim, a pergunta de investigação é se, com vários utilizadores em simultâneo, um só pedido
+GraphQL consegue carregar o ecrã das 20 encomendas com menos de metade dos bytes dos 21 pedidos
+REST, sem piorar o percentil 95 (p95) do tempo do ecrã. A pergunta foi aprovada para 50
+utilizadores. Como essa carga satura o servidor, responde-se com o mesmo peso para 10 e para 50. A
+hipótese tem três partes: (H1)~o GraphQL recebe pelo menos 50\,\% menos bytes por ecrã do que a
+REST por recursos; (H2)~o seu p95 não é superior ao da REST por recursos; (H3)~em relação a uma
+REST dedicada ao ecrã, os bytes são equivalentes e o p95 do GraphQL fica 5 a 20\,\% acima, pelo
+custo de interpretar e validar a query.
+
+O trabalho contribui com três resultados. O primeiro é uma comparação em que a REST dedicada
+serve de termo de comparação, o que separa o efeito do GraphQL do efeito de pedir só os campos do
+ecrã. O segundo é a decomposição do tempo em espera e em trabalho, com um controlo de um só
+utilizador e o CPU gasto por ecrã. O terceiro é um repositório que recria os dados, corre todas as
+variantes e escreve as tabelas e as figuras deste artigo com um comando.
+
+A Secção~II apresenta o contexto, a Secção~III o método e a Secção~IV os resultados, que a
+Secção~V discute. A Secção~VI trata das ameaças à validade e a Secção~VII conclui.
+
+\section{Contexto e trabalho relacionado}
+
+Numa API REST por recursos, cada endpoint devolve uma representação fixa. Um ecrã que cruza
+recursos sofre de dois problemas: recebe campos que não mostra (\textit{over-fetching}) e tem de
+fazer um pedido adicional por cada linha da lista, o N+1 no cliente. No GraphQL, o cliente envia
+uma query com os campos que quer, e o servidor resolve-a campo a campo sobre um esquema
+tipado~\cite{graphqlspec}. O N+1 não desaparece por si: passa para o servidor, onde cada
+\textit{resolver} pode fazer a sua consulta à base de dados.
+
+O estudo de mapeamento de Quiña-Mera et al.~\cite{quinamera2023}, com 84 estudos primários, conclui
+que a adoção do GraphQL está a crescer e que falta evidência empírica recolhida na indústria.
+Quanto ao volume de dados, Brito, Mombach e Valente~\cite{brito2019} migraram sete clientes de
+APIs REST para GraphQL: as respostas ficaram 94\,\% mais pequenas em número de campos e 99\,\% em
+bytes (medianas), mas o número de chamadas quase não desceu (29 chamadas REST passaram a 24
+queries). No ecrã aqui estudado, o número de pedidos cai de 21 para 1 porque a variante A tem um
+N+1 no cliente, que nem todas as APIs REST têm. É essa a razão para incluir a REST dedicada.
+
+Quanto ao tempo de resposta, os resultados dividem-se. Seabra, Nazário e Pinto~\cite{seabra2019}
+compararam três aplicações nas duas versões: o GraphQL melhorou o desempenho em duas das três, mas
+ficou abaixo da REST com cargas acima de 3\,000 pedidos. Mikuła e Dzieńkowski~\cite{mikula2020}
+não encontraram diferenças na escrita; na leitura, o GraphQL foi mais rápido com pequenas
+quantidades de dados e a REST com grandes quantidades. Śliwa e Pańczyk~\cite{sliwa2021}, também
+com o k6, obtiveram na REST o melhor débito e o melhor tempo de resposta. Quanto ao CPU, há
+conclusões opostas: Lawi, Panggabean e Yoshida~\cite{lawi2021} mediram num sistema em exploração
+uma REST até 50,5\,\% mais rápida e um GraphQL com 37,3\,\% menos carga de CPU, enquanto Niswar et
+al.~\cite{niswar2024} mediram mais CPU no GraphQL do que na REST. Nenhum destes resultados põe o
+GraphQL sempre à frente, e é daí que vem a H3: com os mesmos bytes, o GraphQL tem um custo próprio
+no servidor. É também por isso que este trabalho mede o CPU de cada variante.
+
+O desenho da API não se decide só pelo desempenho. Numa experiência controlada com 22 estudantes,
+Brito e Valente~\cite{brito2020} mediram menos tempo para implementar queries em GraphQL do que em
+REST (6 contra 9 minutos, medianas). Aqui, o esforço mede-se do lado do servidor, nas linhas de
+código que cada variante acrescenta.
+
+O modo de gerar a carga também condiciona os resultados. Schroeder, Wierman e
+Harchol-Balter~\cite{schroeder2006} mostram que os sistemas fechados, em que cada utilizador só
+faz um pedido novo quando o anterior acaba, têm tempos de resposta muito diferentes dos sistemas
+abertos. Num sistema fechado e sem pausa, a lei de Little~\cite{little1961} liga as três
+grandezas: $U = X \cdot R$, em que $U$ é o número de utilizadores, $X$ o número de ecrãs por
+segundo e $R$ o tempo médio do ecrã. Quando o servidor satura, $X$ deixa de crescer e $R$ cresce
+com $U$: o tempo medido passa a ser sobretudo espera.
+
+\section{Método}
+
+\subsection{Variantes}
+\begin{itemize}
+\item \textbf{A --- REST por recursos:} \texttt{GET /api/v1/\allowbreak orders/\allowbreak ?page=50}
+e um \texttt{GET /api/v1/\allowbreak customers/\allowbreak \{id\}/} por cliente distinto da página
+(\ReqListaA{} pedidos).
+\item \textbf{B --- REST dedicada:} \texttt{GET /api/ti/\allowbreak screens/\allowbreak orders/\allowbreak ?page=50},
+só com os campos do ecrã.
+\item \textbf{C --- GraphQL:} \texttt{POST /api/ti/\allowbreak graphql/}, com a query do ecrã,
+implementado com o Strawberry Django e o seu optimizer, que traduz os campos pedidos em
+\texttt{select\_related}, \texttt{prefetch\_related} e \texttt{only}~\cite{strawberrydjango}.
+\item \textbf{C0 --- GraphQL sem optimizer:} o mesmo esquema e a mesma query de C, com um
+\textit{resolver} ingénuo que consulta a base de dados campo a campo.
+\end{itemize}
+A Fig.~\ref{fig:variantes} mostra os pedidos de cada uma. As quatro leem o mesmo queryset, com as mesmas permissões e o mesmo cálculo do total (uma subquery
+correlacionada), e paginam com contagem. O GraphQL autentica pelo mesmo JWT da REST. Os testes
+automáticos do repositório garantem que as quatro variantes devolvem os mesmos dados.
+
+\begin{figure}[t]
+\centerline{\includegraphics[width=\columnwidth]{fig_variantes.png}}
+\caption{Os pedidos que a SPA faz para mostrar a lista de 20 encomendas em cada variante (seta cheia:
+pedido; ponteada: resposta). C0 faz o mesmo pedido que C.}
+\label{fig:variantes}
+\end{figure}
+
+\subsection{Ecrãs e dados}
+O ecrã principal é a \textit{lista}: 20 encomendas com o cliente, as viaturas e o total. O segundo
+é o \textit{detalhe} de uma encomenda, que percorre a encomenda, as linhas, a viatura e a marca.
+No detalhe, A precisa em média de \ReqDetA{} pedidos em duas idas ao servidor: primeiro a
+encomenda, depois o cliente e as viaturas. O detalhe serve para verificar se as conclusões
+dependem do número de pedidos que a variante A faz.
+
+Dois comandos do projeto, \texttt{seed} e \texttt{seed\_big}, geram \NEncomendas{} encomendas de
+2\,010 clientes, com 1 ou 2 linhas cada, sobre um catálogo de 20 viaturas. As datas são espalhadas
+por dois anos com semente fixa, por isso a página medida tem as mesmas encomendas em qualquer
+máquina. Mede-se a página 50, com 20 encomendas de 20 clientes diferentes, com o utilizador
+gestor, que vê todas.
+
+\subsection{Ambiente}
+A aplicação corre com a configuração de produção, em contentores: PostgreSQL 16, Gunicorn 27 com 3
+processos síncronos e Nginx 1.30 com gzip para JSON acima de 1\,kB. O backend está limitado a 2 CPU
+e 1\,GB e a base de dados a 1 CPU e 1\,GB. Versões: Docker Engine 29.10 com Compose 5.8, Python
+3.13, Django 5.2, DRF 3.18, strawberry-graphql-django 0.99 e k6 2.4~\cite{k6}. A máquina é um
+portátil com Intel Core i7-12650H (16 \textit{threads}) e 7,6\,GiB de RAM para o Ubuntu 24.04.5 no
+WSL2 (Windows); o k6 corre na mesma máquina, fora dos contentores. Todas as medições deste artigo,
+incluindo as da Tabela~\ref{tab:pre}, foram feitas neste ambiente.
+
+\subsection{Cenários de carga}
+A Tabela~\ref{tab:cenarios} resume os cenários. Os dois principais, com 10 e com 50 utilizadores
+virtuais na lista, têm as mesmas variantes, a mesma duração e o mesmo número de repetições. Em ambos, cada utilizador pede o ecrã
+seguinte assim que o anterior acaba (carga fechada, sem pausa). Há ainda dois cenários de apoio: a
+lista com um só utilizador, que é o controlo sem fila, e o detalhe com 10 utilizadores nas
+variantes A, B e C.
+
+\begin{table}[t]
+\caption{Cenários de carga (ut.: utilizadores virtuais, sem pausa entre ecrãs)}
+\label{tab:cenarios}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lrlrl@{}}
+\hline
+Ecrã & Ut. & Variantes & Medição & Papel \\
+\hline
+Lista & 10 & A, B, C, C0 & 60\,s & principal \\
+Lista & 50 & A, B, C, C0 & 60\,s & principal \\
+Lista & 1 & A, B, C, C0 & 30\,s & controlo sem fila \\
+Detalhe & 10 & A, B, C & 60\,s & segundo ecrã \\
+\hline
+\end{tabular}
+\end{table}
+
+Cada execução tem 15\,s de aquecimento, que não contam, antes da janela de medição (5\,s no
+controlo); os ecrãs a meio no fim da janela têm até 90\,s para acabar. Em A, os pedidos que não
+dependem uns dos outros vão em paralelo, no máximo 6 de cada vez, como num browser em HTTP/1.1. Os
+cenários e as variantes correm intercalados e a ordem roda uma posição em cada repetição, para que
+o que varie na máquina se distribua por todas. Cada combinação corre $N=\NRuns$ vezes, num total de
+\NExecucoes{} execuções e \NEcras{} ecrãs.
+
+\subsection{Métricas}
+Um ecrã é um \texttt{group} do k6, com todos os pedidos da variante. Por ecrã, medem-se os bytes
+recebidos (comprimidos e com cabeçalhos), os pedidos HTTP, a mediana e o p95 da duração. Medem-se
+também os ecrãs por segundo na janela de medição e o CPU gasto por cada contentor, lido do contador
+acumulado da API do Docker. As queries SQL e o tempo na base de dados e em Python vêm do cabeçalho
+\texttt{Server-Timing}, com um pedido de cada vez (mediana de 50 ecrãs). O CPU por ecrã da lista é
+o do controlo com um utilizador. O esforço de implementação mede-se em linhas de código do
+servidor, sem linhas em branco, comentários nem docstrings.
+
+\subsection{Análise e limiares de decisão}
+A unidade de repetição é a execução. Reportam-se a média e o desvio-padrão dos p95 das $N$
+execuções e o intervalo de confiança (IC) a 95\,\% da diferença entre as médias de duas variantes,
+por bootstrap percentílico~\cite{efron1993} com 10\,000 reamostragens. Os limiares foram fixados no
+rascunho, que serviu de piloto, e aplicam-se sem alterações a esta corrida:
+\begin{itemize}
+\item a H1 confirma-se se C receber pelo menos 50\,\% menos bytes do que A;
+\item os bytes de B e C são equivalentes se diferirem menos de 10\,\%;
+\item uma diferença de p95 só é significativa se o seu IC não incluir o zero;
+\item a H2 confirma-se se o limite superior do IC da diferença C$-$A for negativo;
+\item a H3 confirma-se se o IC da diferença C$-$B ficar acima de zero e a diferença média estiver
+entre 5 e 20\,\%.
+\end{itemize}
+Os dados, o ambiente, as medições, as tabelas e as figuras reproduzem-se com
+\texttt{research/\allowbreak reproduce.py}.
+
+\section{Resultados}
+
+\subsection{Pré-condição}
+Antes de comparar as variantes, foi necessário corrigir a listagem existente, que gastava quase
+todo o tempo na base de dados, a somar as linhas de todas as encomendas antes do \texttt{LIMIT 20}.
+Com o total calculado numa subquery e um índice em \texttt{-created\_at}, medidos um de cada vez,
+a mediana desceu de \PreAntesMed{} para \PreIndiceMed\,ms, \PreFator{} vezes menos
+(Tabela~\ref{tab:pre}). As quatro variantes partem desta versão. Sem a correção, a soma das linhas
+dominaria o tempo de todas e esconderia a diferença entre as APIs.
+
+\begin{table}[t]
+\caption{Pré-condição: listagem das encomendas (GET /api/v1/orders/) no ambiente de produção,
+100 pedidos seguidos do gestor; queries SQL e tempos em ms (BD: tempo na base de dados)}
+\label{tab:pre}
+\centering\footnotesize
+% <gerado:tab_pre>
+\textbf{?? (research/tables.py -{}-into)}
+% </gerado:tab_pre>
+\end{table}
+
+\subsection{O que cada ecrã custa}
+A Tabela~\ref{tab:ecra} mostra o custo de um ecrã sem carga. Na lista, C recebe
+\kBListaC\,kB contra \kBListaA\,kB de A, menos \BytesDezCvsA\,\% (Fig.~\ref{fig:bytes}), e B recebe
+\kBListaB\,kB: a diferença entre B e C é de \BytesDezCvsB\,\%, abaixo do limiar de equivalência. A
+poupança vem, portanto, de pedir num só pedido os campos do ecrã, e não do GraphQL em si. Parte do
+excesso de A nem são dados: o JSON das \ReqListaA{} respostas soma \JsonListaA\,kB antes de
+comprimido, contra \JsonListaB\,kB em B, mas cada resposta traz os seus cabeçalhos e as dos clientes
+são pequenas demais para o gzip.
+
+O padrão repete-se na base de dados. B e C fazem \QListaB{} queries por ecrã, A faz \QListaA{} e C0
+faz \QListaCzero: sem o optimizer, o N+1 que A tem no cliente passa para o servidor. Entre B e C, o
+tempo na base de dados é semelhante (\BDListaB{} e \BDListaC\,ms), mas C gasta mais tempo em Python
+(\PyListaC{} contra \PyListaB\,ms), o custo de interpretar a query e resolver os campos.
+
+\begin{table}[t]
+\caption{Custo de um ecrã: pedidos HTTP, queries SQL, kB recebidos, tempo na base de dados (BD) e em
+Python em ms, sem carga, e CPU dos contentores em ms}
+\label{tab:ecra}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+% <gerado:tab_ecra>
+\textbf{?? (research/tables.py -{}-into)}
+% </gerado:tab_ecra>
+\end{table}
+
+\begin{figure}[t]
+\centerline{\includegraphics[width=\columnwidth]{fig_bytes.png}}
+\caption{kB recebidos por ecrã. Na lista, A recebe cerca de sete vezes mais do que as variantes de
+pedido único, que ficam equivalentes entre si.}
+\label{fig:bytes}
+\end{figure}
+
+\subsection{Dez utilizadores}
+Com 10 utilizadores (Tabela~\ref{tab:carga}), o p95 de C é de \PncDezC\,ms contra \PncDezA\,ms de A,
+\DifDezCvsA\,\% abaixo (IC \ICDezCvsA\,\%). A H2 \HipDoisDez. Entre as duas variantes de pedido
+único, C fica \DifDezCvsB\,\% \SentidoDezCvsB{} de B (\PncDezC{} e \PncDezB\,ms), uma diferença
+\SignifDezCvsB{} (IC \ICDezCvsB\,\%; Fig.~\ref{fig:p95}). Com os limiares fixados, a H3
+\HipTresDez{} neste cenário.
+
+O optimizer pesa mais do que a escolha entre REST e GraphQL: sem ele, o p95 sobe de \PncDezC{} para
+\PncDezCzero\,ms, \RazaoDezCzerovsC{} vezes mais, com os mesmos bytes e um só pedido.
+
+\begin{table}[t]
+\caption{Lista com 10 e com 50 utilizadores: p50 e p95 em ms (média de $N=\NRuns$ execuções; dp:
+desvio-padrão), ecrãs por segundo e CPU usado, em \% do limite da API (2 CPU) e da base de dados
+(1 CPU)}
+\label{tab:carga}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+% <gerado:tab_carga>
+\textbf{?? (research/tables.py -{}-into)}
+% </gerado:tab_carga>
+\end{table}
+
+\begin{figure}[t]
+\centerline{\includegraphics[width=\columnwidth]{fig_p95.png}}
+\caption{p95 das duas variantes de pedido único, em escalas próprias para se ver a diferença entre
+elas: cada execução (pontos claros), média e IC a 95\,\% da média. O p95 de A está escrito no topo
+de cada painel, porque fica fora do eixo.}
+\label{fig:p95}
+\end{figure}
+
+\subsection{Cinquenta utilizadores}
+Com 50 utilizadores, os valores absolutos crescem em todas as variantes, mas a ordem mantém-se. O
+p95 de A chega a \PncCinqA\,ms e o de C fica em \PncCinqC\,ms, \DifCinqCvsA\,\% abaixo
+(IC \ICCinqCvsA\,\%): a H2 \HipDoisCinq. C fica \DifCinqCvsB\,\% \SentidoCinqCvsB{} de B
+(\PncCinqC{} e \PncCinqB\,ms), uma diferença \SignifCinqCvsB{} (IC \ICCinqCvsB\,\%), e a H3
+\HipTresCinq.
+
+Cinco vezes mais utilizadores não deram mais trabalho feito: B passa de \EcrDezB{} para
+\EcrCinqB{} ecrãs por segundo e C de \EcrDezC{} para \EcrCinqC. O servidor já estava no limite com
+10 utilizadores e, como prevê a lei de Little, o que cresce é a espera (Fig.~\ref{fig:carga}). A lei serve
+também para verificar os dados: em B, o débito multiplicado pela mediana do ecrã dá \LittleDezB{} e
+\LittleCinqB, perto dos 10 e dos 50 utilizadores.
+
+\begin{figure}[t]
+\centerline{\includegraphics[width=\columnwidth]{fig_carga.png}}
+\caption{p95 da lista com 1, 10 e 50 utilizadores, em escalas logarítmicas. A partir de 10
+utilizadores, o servidor está saturado e o tempo cresce na proporção dos utilizadores.}
+\label{fig:carga}
+\end{figure}
+
+\subsection{Sem fila e no segundo ecrã}
+O controlo com um utilizador mostra o tempo do pedido sem espera. A mediana de B é de \MedUmB\,ms e a
+de C de \MedUmC\,ms. Comparando com a mediana sob carga, a espera representa \EsperaDezB\,\% do tempo
+de B com 10 utilizadores e \EsperaCinqB\,\% com 50. Sem fila, C fica \DifUmCvsB\,\%
+\SentidoUmCvsB{} de B (IC \ICUmCvsB\,\%), uma diferença \SignifUmCvsB.
+
+No detalhe, A só precisa de \ReqDetA{} pedidos em média e a vantagem do pedido único diminui: C
+recebe menos \BytesDetCvsA\,\% de bytes do que A e o seu p95 fica \DifDetCvsA\,\% abaixo
+(IC \ICDetCvsA\,\%). C fica \DifDetCvsB\,\% \SentidoDetCvsB{} de B (IC \ICDetCvsB\,\%), uma diferença
+\SignifDetCvsB. A Fig.~\ref{fig:diferenca} reúne a comparação entre C e B nos quatro cenários e a
+Tabela~\ref{tab:diferencas} traz todas as diferenças.
+
+\begin{figure}[t]
+\centerline{\includegraphics[width=\columnwidth]{fig_diferenca.png}}
+\caption{Diferença entre o p95 de C e o de B nos quatro cenários, com o IC a 95\,\%. À direita do
+zero, o GraphQL é mais lento; a faixa cinzenta é o intervalo previsto na H3.}
+\label{fig:diferenca}
+\end{figure}
+
+\begin{table}[t]
+\caption{Diferenças de p95 entre variantes, com o IC a 95\,\% (ut.: utilizadores)}
+\label{tab:diferencas}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+% <gerado:tab_diferencas>
+\textbf{?? (research/tables.py -{}-into)}
+% </gerado:tab_diferencas>
+\end{table}
+
+\subsection{Veredicto}
+A Tabela~\ref{tab:hipotese} aplica os limiares aos dois cenários principais e ao segundo ecrã. A
+resposta à pergunta de investigação é a mesma com 10 e com 50 utilizadores: um só pedido GraphQL
+carrega o ecrã com menos de metade dos bytes dos 21 pedidos REST, sem piorar o p95.
+% REVER: a frase anterior só é verdade se H1 e H2 derem "sim" com 10 e com 50 utilizadores.
+
+\begin{table}[t]
+\caption{A hipótese, parte a parte, com os limiares fixados antes da corrida}
+\label{tab:hipotese}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+% <gerado:tab_hipotese>
+\textbf{?? (research/tables.py -{}-into)}
+% </gerado:tab_hipotese>
+\end{table}
+
+\section{Discussão}
+
+\subsection{De onde vem o ganho}
+A comparação entre A e C, sozinha, sugeria que o GraphQL é uma ordem de grandeza mais rápido. A
+variante B mostra que não: um endpoint REST com os mesmos campos obtém o mesmo resultado. O que
+separa A das outras é o número de idas ao servidor e o trabalho repetido em cada uma, porque cada
+pedido volta a autenticar, a verificar permissões e a abrir uma ligação à base de dados. Um ecrã de A
+gasta \CpuListaA\,ms de CPU, contra \CpuListaB\,ms de B. O detalhe confirma a leitura: com menos
+pedidos a evitar, o ganho é menor.
+
+\subsection{Porque é que a carga esconde o custo do GraphQL}
+% REVER: este parágrafo assume que C é mais lento do que B sem fila e que a diferença se dilui com
+% carga. Se a Fig. 3 mostrar outra coisa, usar o texto alternativo do guião (Passo 6).
+O custo próprio do GraphQL existe: sem carga, C gasta mais tempo em Python (Tabela~\ref{tab:ecra}) e
+o seu p95 fica acima do de B. Com 10 e com 50 utilizadores, essa diferença dilui-se. A
+Tabela~\ref{tab:carga} explica porquê: em B e em C, a base de dados usa \UtilBDDezB\,\% e
+\UtilBDDezC\,\% do seu CPU, enquanto a API usa \UtilApiDezB\,\% e \UtilApiDezC\,\%. O recurso que
+limita o débito é a base de dados, e as duas variantes pedem-lhe o mesmo trabalho. O tempo adicional
+em Python é gasto por processos que, de outro modo, estariam à espera. O resultado seria outro se o
+CPU da API fosse o limite, por exemplo com a página em cache ou com uma base de dados maior.
+
+Isto pode ajudar a conciliar conclusões opostas como as de~\cite{lawi2021}
+e~\cite{niswar2024}: um estudo que mede com o servidor saturado e outro que mede com um pedido de
+cada vez estão a medir recursos diferentes, mesmo que comparem as mesmas tecnologias. O p95 sob carga fechada diz quanto espera o
+utilizador e não quanto custa a tecnologia~\cite{schroeder2006}.
+
+\subsection{O custo de manter}
+A primeira versão de C exigiu \LocCLista{} linhas no servidor e a de B \LocBLista. No segundo ecrã,
+C acrescentou \LocCDet{} linhas e B \LocBDet, porque o GraphQL reutiliza os tipos e não precisa de um
+endpoint novo. A diferença por ecrã é pequena, e a vantagem do GraphQL depende de haver muitos ecrãs.
+Em contrapartida, C traz uma dependência nova, um segundo modelo de erros e de documentação, e um
+risco que B não tem: se um campo ficar fora do alcance do optimizer, o N+1 volta sem que nenhum
+teste funcional falhe. A variante C0 mede esse risco: \QListaCzero{} queries por ecrã e um p95
+\RazaoCinqCzerovsC{} vezes maior com 50 utilizadores.
+
+\subsection{A decisão para o projeto}
+Pela regra fixada no rascunho, quando B e C são equivalentes em bytes e em p95, decidem o CPU e as
+linhas de código. C gasta \CpuListaC\,ms de CPU por ecrã, contra \CpuListaB\,ms de B, e pede mais
+código para arrancar.
+% REVER: a regra do rascunho só se aplica se C e B forem equivalentes nos dois cenários principais.
+A recomendação para o DriveNow é, por isso, acrescentar endpoints REST dedicados aos poucos ecrãs que
+juntam vários recursos, a começar pela lista de encomendas, que assim passa a mostrar o nome do
+cliente em vez do número. A API por recursos mantém-se para os outros ecrãs. O GraphQL volta a ser
+uma opção se aparecer um segundo cliente, como uma aplicação móvel, com necessidades de dados
+diferentes. A correção da pré-condição, que saiu deste estudo, já está no ramo principal do projeto.
+
+\section{Ameaças à validade}
+
+\textit{Validade de construção.} O p95 do ecrã é medido no k6 e não inclui o tempo de o browser
+desenhar a página. A carga é fechada e sem pausa, mais agressiva do que a de utilizadores reais: os
+valores absolutos são os de um servidor no limite. O controlo com um utilizador e o CPU por ecrã
+servem para não confundir a espera com o custo do pedido. As linhas de código são uma medida
+imperfeita do esforço.
+
+\textit{Validade interna.} O k6 corre na mesma máquina que os contentores e disputa-lhes o CPU. Os
+limites dos contentores, a rotação da ordem e as \NRuns{} repetições reduzem esse efeito, mas não o
+eliminam. As variantes foram escritas pela mesma equipa, que conhece melhor o DRF do que o
+Strawberry.
+
+\textit{Validade externa.} Mediu-se uma API, uma biblioteca de GraphQL e uma máquina. Os dados são
+sintéticos, com 1 ou 2 linhas por encomenda. A rede é local, sem latência: com a latência de uma
+rede móvel, as idas adicionais de A pesariam ainda mais, e por isso a vantagem de B e C está medida
+por defeito. Não se mediram escritas, nem a cache HTTP, que favorece os \texttt{GET} da REST.
+
+\textit{Validade da conclusão.} O IC diz se a diferença existe nesta máquina, e não noutra. Não se
+fez correção para comparações múltiplas; por isso, a interpretação assenta nos dois cenários
+principais e na dimensão dos efeitos.
+
+\section{Conclusão}
+
+Com 10 e com 50 utilizadores, um só pedido GraphQL carregou o ecrã das 20 encomendas com menos
+\BytesDezCvsA\,\% de bytes do que os 21 pedidos REST e com um p95 \DifDezCvsA\,\% e
+\DifCinqCvsA\,\% mais baixo. Um endpoint REST dedicado conseguiu o mesmo. O que conta é fazer um só
+pedido com os campos do ecrã; a tecnologia que o serve pesa pouco enquanto a base de dados for o
+limite, e o optimizer pesa mais do que a escolha entre REST e GraphQL. Para o DriveNow, a
+recomendação é a REST dedicada. Como trabalho futuro, falta medir com pausas entre ecrãs e chegadas
+independentes (carga aberta), com latência de rede e com a contagem da paginação em cache, que tira
+trabalho à base de dados e pode voltar a expor o custo do GraphQL.
+
+\section*{Disponibilidade dos dados}
+O código, os dados em bruto de cada execução, os CSV e os scripts estão em
+\texttt{https://github.com/\allowbreak diogofcpereira/\allowbreak isla-dwfa-ecommerce}, na tag
+\texttt{ti-final}, pasta \texttt{research/}.
+
+\section*{Contribuições dos autores}
+Diogo Pereira: pré-condição e a sua medição em produção, variante B, corrida final e Secções I, III e V.
+Filipe Cardoso: variantes C e C0, segundo ecrã, testes de equivalência, linhas de código e Secções II
+e VII. Rúben Afonso: ambiente de medição, cenários do k6, CPU, análise, figuras e Secções IV e VI.
+Os três autores reviram o artigo completo.
+% REVER: tem de corresponder ao que cada um fez e aos commits de cada um.
+
+\section*{Declaração de IA}
+Foi usado o Claude (Anthropic) para preparar código das variantes e dos testes, os scripts de
+medição, análise e figuras, o guião do trabalho e o texto de partida das secções. Cada autor leu,
+adaptou e fez commit da sua parte. Verificação: os testes do projeto e os de equivalência das
+variantes (pytest, cobertura $\geq 95$\,\%), um ensaio completo antes da corrida, e todas as medições
+deste artigo feitas pelos autores na máquina descrita na Secção~III. As tabelas e os números do texto
+são gerados a partir dos CSV. As referências foram abertas e confirmadas uma a uma.
+
+\begin{thebibliography}{00}
+\bibitem{graphqlspec} GraphQL Foundation, ``GraphQL specification,'' Sep. 2025 ed. Accessed: Dec. 5, 2026. [Online]. Available: \texttt{https://spec.graphql.org/}
+\bibitem{quinamera2023} A. Quiña-Mera, P. Fernandez, J. M. García, and A. Ruiz-Cortés, ``GraphQL: A systematic mapping study,'' \textit{ACM Computing Surveys}, vol. 55, no. 10, pp. 1--35, 2023, doi: 10.1145/3561818.
+\bibitem{brito2019} G. Brito, T. Mombach, and M. T. Valente, ``Migrating to GraphQL: A practical assessment,'' in \textit{Proc. IEEE 26th Int. Conf. Software Analysis, Evolution and Reengineering (SANER)}, 2019, pp. 140--150, doi: 10.1109/SANER.2019.8667986.
+\bibitem{seabra2019} M. Seabra, M. F. C. Nazário, and G. Pinto, ``REST or GraphQL? A performance comparative study,'' in \textit{Proc. XIII Brazilian Symp. Software Components, Architectures, and Reuse (SBCARS)}, 2019, pp. 123--132, doi: 10.1145/3357141.3357149.
+\bibitem{mikula2020} M. Miku\l{}a and M. Dzie\'{n}kowski, ``Comparison of REST and GraphQL web technology performance,'' \textit{Journal of Computer Sciences Institute}, vol. 16, pp. 309--316, 2020, doi: 10.35784/jcsi.2077.
+\bibitem{sliwa2021} M. \'{S}liwa and B. Pa\'{n}czyk, ``Performance comparison of programming interfaces on the example of REST API, GraphQL and gRPC,'' \textit{Journal of Computer Sciences Institute}, vol. 21, pp. 356--361, 2021, doi: 10.35784/jcsi.2744.
+\bibitem{lawi2021} A. Lawi, B. L. E. Panggabean, and T. Yoshida, ``Evaluating GraphQL and REST API services performance in a massive and intensive accessible information system,'' \textit{Computers}, vol. 10, no. 11, art. no. 138, 2021, doi: 10.3390/computers10110138.
+\bibitem{niswar2024} M. Niswar, R. A. Safruddin, A. Bustamin, and I. Aswad, ``Performance evaluation of microservices communication with REST, GraphQL, and gRPC,'' \textit{International Journal of Electronics and Telecommunications}, vol. 70, no. 2, pp. 429--436, 2024, doi: 10.24425/ijet.2024.149562.
+\bibitem{brito2020} G. Brito and M. T. Valente, ``REST vs GraphQL: A controlled experiment,'' in \textit{Proc. IEEE Int. Conf. Software Architecture (ICSA)}, 2020, doi: 10.1109/ICSA47634.2020.00016.
+\bibitem{schroeder2006} B. Schroeder, A. Wierman, and M. Harchol-Balter, ``Open versus closed: A cautionary tale,'' in \textit{Proc. 3rd Symp. Networked Systems Design and Implementation (NSDI)}, 2006, pp. 239--252.
+\bibitem{little1961} J. D. C. Little, ``A proof for the queuing formula: $L = \lambda W$,'' \textit{Operations Research}, vol. 9, no. 3, pp. 383--387, 1961, doi: 10.1287/opre.9.3.383.
+\bibitem{strawberrydjango} Strawberry GraphQL, ``Query optimizer,'' Strawberry Django documentation. Accessed: Dec. 5, 2026. [Online]. Available: \texttt{https://strawberry.rocks/\allowbreak docs/\allowbreak django/\allowbreak guide/\allowbreak optimizer}
+\bibitem{k6} Grafana Labs, ``Grafana k6 documentation.'' Accessed: Dec. 5, 2026. [Online]. Available: \texttt{https://grafana.com/\allowbreak docs/\allowbreak k6/\allowbreak latest/}
+\bibitem{efron1993} B. Efron and R. J. Tibshirani, \textit{An Introduction to the Bootstrap}. New York, NY, USA: Chapman \& Hall, 1993.
+\end{thebibliography}
+
+\end{document}

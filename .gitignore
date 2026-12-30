@@ -30,3 +30,6 @@ compose.override.yaml
 .coverage
 coverage.xml
 htmlcov/
+
+# TI: os ensaios da medição (research/reproduce.py --ensaio)
+research/ensaio/

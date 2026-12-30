@@ -1,72 +1,75 @@
 # Trabalho de Investigação — REST vs GraphQL no DriveNow
 
-**Pergunta.** Com 50 utilizadores em simultâneo, um só pedido GraphQL carrega o ecrã das 20
-encomendas com menos de metade dos bytes dos 21 pedidos REST, sem piorar o p95?
+**Pergunta.** Com vários utilizadores em simultâneo, um só pedido GraphQL carrega o ecrã das 20
+encomendas com menos de metade dos bytes dos 21 pedidos REST, sem piorar o p95? Responde-se com o
+mesmo peso para 10 e para 50 utilizadores.
 
 Grupo: Diogo Pereira (a22604547), Filipe Cardoso (a22601943), Rúben Afonso (a22605044).
-
-## As variantes
-
-| | O ecrã pede | Onde está o código |
-|---|---|---|
-| **A** REST por recursos | `GET /api/v1/orders/?page=50` + um `GET /api/v1/customers/{id}/` por cliente distinto da página (20) | `shop/views.py` (a API do projeto) |
-| **B** REST dedicada | `GET /api/ti/screens/orders/?page=50` | `ti/rest.py` |
-| **C** GraphQL | `POST /api/ti/graphql/` com a query em `k6/screen.js` | `ti/graphql.py` (Strawberry + `DjangoOptimizerExtension`) |
-| **C0** controlo | o mesmo que C, sem o optimizer: `POST /api/ti/graphql-no-opt/` | `ti/graphql.py` |
-
-As três leem as mesmas encomendas com as mesmas permissões (`shop/queries.py`:
-`visible_orders`) e o mesmo total (`order_total`, uma subquery). Os testes em
-`ti/tests/test_ti_variants.py` garantem que devolvem os mesmos dados e contam as queries por ecrã.
+Artigo: `paper/DWFSA_ArtigoFinalTI_Diogo_Filipe_Rúben.pdf` (fonte em `paper/artigo.tex`). Resultados: [`results/summary.md`](results/summary.md).
 
 ## Reproduzir (um comando)
 
 Requisitos: Docker Compose v2, [uv](https://docs.astral.sh/uv/) e o
-[k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) no PATH.
+[k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) no PATH. A porta 80 tem de estar livre.
 
 ```sh
 cp .env.example .env
 uv sync --group research
-uv run --group research python research/reproduce.py --reps 5     # rascunho: ≈ 21 min
+uv run --group research python research/reproduce.py --ensaio   # tudo em pequeno: ≈ 7 min
+uv run --group research python research/reproduce.py --fresh    # o artigo: N = 20, ≈ 6 h 20
 ```
 
-O `reproduce.py` levanta o `compose.prod.yaml` com os limites do `compose.research.yaml`,
-carrega os dados (`migrate`, `seed`, `seed_big`: 50 031 encomendas, semente fixa), corre o k6
-nas variantes intercaladas (`run.py`), escreve os CSV (`analysis.py`) e faz as figuras a partir
-dos CSV (`figures.py`). Ensaio rápido (≈ 1 min):
-`… reproduce.py --reps 1 --vus 5 --warmup 3s --duration 10s`. Só refazer CSV e figuras:
-`… reproduce.py --skip-env --skip-data --skip-run`.
-
-Queries SQL por ecrã (com o PostgreSQL de desenvolvimento, `docker compose up -d`):
+O ensaio escreve em `research/ensaio/` e não toca nos resultados. Se a corrida parar a meio, o mesmo
+comando **sem** `--fresh` continua onde ficou. Só refazer os CSV, as figuras e as tabelas a partir
+das execuções guardadas em `results/raw/`:
 
 ```sh
-uv run pytest ti -s -k queries_per_screen
+uv run --group research python research/reproduce.py --only-results
 ```
 
-Pré-condição (Tabela I do rascunho): com o `runserver` e o volume carregado na base de dados de
-desenvolvimento, `uv run python scripts/measure.py http://localhost:8000/api/v1/orders/ -u gestor
--p drivenow-demo-2026 --row gestor`, antes e depois de cada alteração; as saídas ficam em
-`research/results/pre-*.txt`.
+No fim, `docker compose -f compose.prod.yaml -f compose.research.yaml down -v` apaga os contentores
+e o volume das medições. O projeto Compose chama-se `drivenow-ti`: não toca nos dados do projeto.
 
-Os resultados ficam em `research/results/`: `raw/*.json` (o resumo de cada execução do k6),
-`runs.csv`, `summary.csv`, `compare.csv`, `summary.md`, `queries.csv`, `fig_bytes.png` e
-`fig_p95.png`.
+## As variantes
 
-## O PDF (`paper/`)
+| | O ecrã da lista pede | O ecrã do detalhe pede | Código |
+|---|---|---|---|
+| **A** REST por recursos | `GET /api/v1/orders/?page=50` + 20 × `GET /api/v1/customers/{id}/` | a encomenda, o cliente e cada viatura | `shop/views.py` |
+| **B** REST dedicada | `GET /api/ti/screens/orders/?page=50` | `GET /api/ti/screens/orders/{id}/` | `ti/rest.py` |
+| **C** GraphQL | `POST /api/ti/graphql/` | o mesmo URL, outra query | `ti/graphql.py` |
+| **C0** GraphQL sem optimizer | `POST /api/ti/graphql-no-opt/` | o mesmo URL, outra query | `ti/graphql.py` |
 
-O artigo foi escrito no Murfy (editor de LaTeX online), na template IEEE. O PDF entregue está em
-`paper/DWFSA_RascunhoTI_Diogo_Filipe_Rúben.pdf`. As tabelas e os números do texto saem dos CSV:
+As quatro leem as mesmas encomendas com as mesmas permissões (`visible_orders`) e o mesmo total
+(`order_total`), ambos em `shop/queries.py`. Os testes em `ti/tests/` garantem que devolvem os mesmos
+dados nos dois ecrãs: `uv run pytest ti`.
 
-```sh
-uv run python research/queries.py     # queries SQL por ecrã → results/queries.csv
-uv run python research/tables.py      # CSV → paper/generated/ (Tabelas I e II, numeros.tex)
-```
+## Os cenários
 
-No artigo, os números do texto são os de `paper/generated/numeros.tex`, as Tabelas I e II têm os
-valores de `tab_pre.tex` e `tab_variantes.tex`, e as figuras são as de `research/results/`.
+| Cenário | Ecrã | Utilizadores | Variantes | Aquecimento + medição | Papel |
+|---|---|---|---|---|---|
+| `lista-10` | lista | 10 | A, B, C, C0 | 15 s + 60 s | principal |
+| `lista-50` | lista | 50 | A, B, C, C0 | 15 s + 60 s | principal |
+| `detalhe-10` | detalhe | 10 | A, B, C | 15 s + 60 s | segundo ecrã |
+| `lista-1` | lista | 1 | A, B, C, C0 | 5 s + 30 s | controlo sem fila |
+
+O plano (cenários, N e limiares de decisão) está todo em `plan.py`.
+
+## Que ficheiro faz o quê
+
+| Script | Escreve em `results/` |
+|---|---|
+| `precondition.py` | `pre.csv`, `pre-*.txt`: a listagem antes, com subquery e com índice, em produção |
+| `queries.py` | `queries.csv`: pedidos, queries SQL e tempo por camada de cada ecrã, sem carga |
+| `loc.py` | `loc.csv`: linhas de código do servidor por variante e por ecrã |
+| `run.py` (k6: `k6/screen.js`, CPU: `cpu.py`) | `raw/<cenário>/<variante>-<rep>.json`, `run-config.json` |
+| `analysis.py` | `runs.csv`, `summary.csv`, `compare.csv`, `verdicts.csv`, `summary.md` |
+| `figures.py` | `fig_*.png`, a partir dos CSV |
+| `tables.py` | `paper/generated/*.tex` e os números dentro de `paper/artigo.tex` |
+
+Nenhum número do artigo é escrito à mão: em `paper/artigo.tex`, tudo o que está entre
+`% <gerado:…>` e `% </gerado:…>` vem do `tables.py`.
 
 ## A máquina e o tempo
-
-Medição do rascunho (05/12/2026):
 
 | | |
 |---|---|
@@ -74,13 +77,13 @@ Medição do rascunho (05/12/2026):
 | Docker | Docker Engine 29.10.1, Compose v5.8.1 |
 | Limites | backend 2 CPU / 1 GB, db 1 CPU / 1 GB (`compose.research.yaml`) |
 | k6 | v2.4.0, na mesma máquina, fora dos contentores |
-| Execução | 05/12/2026, N = 5 por variante (A, B, C), 50 VUs, 15 s + 60 s, intercaladas; `reproduce.py` em 21,1 min |
 | Versões | Python 3.13, Django 5.2.18, DRF 3.18.3, strawberry-graphql-django 0.99.0, PostgreSQL 16, Gunicorn 27.0.1, Nginx 1.30 |
-| Outras aplicações | fechadas; portátil ligado à corrente |
+| Execução | DATA-DA-CORRIDA, N = 20, 300 execuções intercaladas; `reproduce.py` em TEMPO-DA-CORRIDA |
+| Outras aplicações | fechadas; portátil ligado à corrente, suspensão desligada |
 
 ## Declaração de IA
 
-O código das variantes B e C, os testes de equivalência, os scripts de medição e de análise e o
-guião do rascunho foram preparados com o Claude (Anthropic). Verificação: `ruff`, `pytest` com
-cobertura ≥ 95%, `schema.yaml` sem diferenças, ensaios do k6 nas quatro variantes e as medições
-desta pasta, feitas pelo grupo na máquina descrita acima.
+O código das variantes e dos testes, os scripts de medição e de análise e o guião do trabalho foram
+preparados com o Claude (Anthropic). Verificação: `ruff`, `pytest` com cobertura ≥ 95%,
+`schema.yaml` sem diferenças, um ensaio completo antes da corrida e as medições desta pasta, feitas
+pelo grupo na máquina descrita acima.
