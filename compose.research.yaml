@@ -1,13 +1,16 @@
 # compose.research.yaml — Trabalho de Investigação (REST vs GraphQL): o compose.prod.yaml
 # (PostgreSQL 16 + Gunicorn com 3 processos + Nginx com gzip) com CPU e memória limitadas,
-# para as três variantes correrem sempre nas mesmas condições.
+# para as variantes correrem sempre nas mesmas condições.
 #
 #   docker compose -f compose.prod.yaml -f compose.research.yaml up --build -d --wait
-#   docker compose -f compose.prod.yaml exec backend python manage.py migrate
-#   docker compose -f compose.prod.yaml exec backend python manage.py seed
-#   docker compose -f compose.prod.yaml exec backend python manage.py seed_big
 #
-# O k6 corre no portátil, fora dos contentores, contra http://localhost (ver research/README.md).
+# O research/reproduce.py faz isto e carrega os dados. O k6 corre no portátil, fora dos
+# contentores, contra http://localhost (ver research/README.md).
+#
+# Nome próprio: outros contentores e outro volume que não os do projeto (drivenow-prod). Assim
+# a base de dados das medições não traz as migrações do M3 nem as encomendas feitas à mão.
+name: drivenow-ti
+
 services:
   backend:
     deploy:
