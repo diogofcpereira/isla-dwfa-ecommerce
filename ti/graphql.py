@@ -1,18 +1,19 @@
 """Variante C do TI: GraphQL com Strawberry Django, com e sem o optimizer.
 
-    query {
-      orders(pagination: {limit: 20}) {
-        totalCount
-        results {
-          id status createdAt total
-          customer { id username }
-          items { carName quantity unitPrice }
-        }
-      }
-    }
+O ecrã da lista (20 encomendas) e o ecrã do detalhe (uma encomenda → linhas → viatura → marca)
+usam os mesmos tipos; só muda a query que o cliente envia:
 
-`schema` tem o DjangoOptimizerExtension (variante C); `schema_no_optimizer` é o cenário de
-controlo, igual mas sem ele, para mostrar o N+1. As permissões e o total vêm de shop.queries,
+    query { orders(pagination: {limit: 20}) { totalCount results {
+      id status createdAt total customer { id username } items { carName quantity unitPrice }
+    } } }
+
+    query { order(pk: 1) {
+      id status createdAt total customer { id username }
+      items { quantity unitPrice car { id model version year fuel brand { name } } }
+    } }
+
+`schema` tem o DjangoOptimizerExtension (variante C); `schema_no_optimizer` é a variante C0,
+igual mas sem ele, para medir quanto custa o N+1. As permissões e o total vêm de shop.queries,
 os mesmos das variantes A e B.
 """
 
@@ -25,7 +26,7 @@ from strawberry.types import Info
 from strawberry_django.optimizer import DjangoOptimizerExtension
 from strawberry_django.pagination import OffsetPaginated
 
-from shop.models import Customer, Order, OrderItem
+from shop.models import Brand, Car, Customer, Order, OrderItem
 from shop.queries import order_total, visible_orders
 
 
@@ -38,10 +39,26 @@ class CustomerType:
         return root.user.username
 
 
+@strawberry_django.type(Brand)
+class BrandType:
+    name: auto
+
+
+@strawberry_django.type(Car)
+class CarType:
+    id: auto
+    model: auto
+    version: auto
+    year: auto
+    fuel: str
+    brand: BrandType
+
+
 @strawberry_django.type(OrderItem)
 class OrderItemType:
     quantity: auto
     unit_price: auto
+    car: CarType
 
     # Car.name junta a marca, o modelo e a versão: diz-se ao optimizer o que vai ser lido.
     @strawberry_django.field(
@@ -61,8 +78,8 @@ class OrderType:
     items: list[OrderItemType]
 
     # A mesma subquery das variantes A e B, aplicada pelo optimizer como annotate. Sem o
-    # optimizer (cenário de controlo) o annotate não corre: o total é então somado em Python
-    # a partir das linhas, para as duas respostas terem os mesmos dados.
+    # optimizer (variante C0) o annotate não corre: o total é então somado em Python a partir
+    # das linhas, para as duas respostas terem os mesmos dados.
     @strawberry_django.field(annotate={"total": order_total()})
     def total(self, root: Order) -> Decimal | None:
         if "total" in root.__dict__:
@@ -80,6 +97,8 @@ class OrderType:
 @strawberry.type
 class Query:
     orders: OffsetPaginated[OrderType] = strawberry_django.offset_paginated()
+    # null se a encomenda não existir ou for de outro cliente (o 404 da REST).
+    order: OrderType | None = strawberry_django.field()
 
 
 schema = strawberry.Schema(query=Query, extensions=[DjangoOptimizerExtension])
