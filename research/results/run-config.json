@@ -1,14 +1,57 @@
 {
- "variants": [
-  "A",
-  "B",
-  "C"
- ],
- "reps": 5,
- "base_url": "http://localhost",
- "vus": 50,
- "warmup": "15s",
- "duration": "60s",
+ "reps": 20,
+ "seconds": null,
  "page": 50,
- "pause": 5
+ "base_url": "http://localhost",
+ "pause_s": 5,
+ "scenarios": {
+  "lista-10": {
+   "screen": "lista",
+   "vus": 10,
+   "variants": [
+    "A",
+    "B",
+    "C",
+    "C0"
+   ],
+   "warmup": 15,
+   "duration": 60
+  },
+  "lista-50": {
+   "screen": "lista",
+   "vus": 50,
+   "variants": [
+    "A",
+    "B",
+    "C",
+    "C0"
+   ],
+   "warmup": 15,
+   "duration": 60
+  },
+  "detalhe-10": {
+   "screen": "detalhe",
+   "vus": 10,
+   "variants": [
+    "A",
+    "B",
+    "C"
+   ],
+   "warmup": 15,
+   "duration": 60
+  },
+  "lista-1": {
+   "screen": "lista",
+   "vus": 1,
+   "variants": [
+    "A",
+    "B",
+    "C",
+    "C0"
+   ],
+   "warmup": 5,
+   "duration": 30
+  }
+ },
+ "k6": "k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)"
 }

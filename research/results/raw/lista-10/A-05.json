@@ -1,0 +1,43 @@
+{
+ "scenario": "lista-10",
+ "variant": "A",
+ "vus": 10,
+ "warmup_s": 15,
+ "duration_s": 60,
+ "started": "2026-12-30T20:36:49+00:00",
+ "cpu": {
+  "elapsed_s": 61.17,
+  "backend_cpu_s": 51.542,
+  "backend_cpu_pct": 42.1,
+  "db_cpu_s": 60.883,
+  "db_cpu_pct": 99.5
+ },
+ "metrics": {
+  "checks": {
+   "rate": 1,
+   "passes": 486,
+   "fails": 0
+  },
+  "data_received": {
+   "count": 3111838,
+   "rate": 40897.459030266255
+  },
+  "group_duration": {
+   "med": 2498.23078,
+   "p(90)": 2597.8880550000003,
+   "p(95)": 2635.3565089,
+   "p(99)": 2689.14503328,
+   "max": 2763.923045,
+   "avg": 2483.9144883909466,
+   "min": 930.520235
+  },
+  "http_reqs": {
+   "count": 5103,
+   "rate": 67.06638759197898
+  },
+  "iterations": {
+   "count": 243,
+   "rate": 3.193637504379952
+  }
+ }
+}

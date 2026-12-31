@@ -1,0 +1,19 @@
+% Gerado por research/tables.py a partir de research/results/. Não editar à mão.
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lrrrrr@{}}
+\hline
+Variante & p50 & p95 $\pm$ dp & Ecrãs/s & \%\,API & \%\,BD \\
+\hline
+\multicolumn{6}{@{}l}{\textit{10 utilizadores}} \\
+A (REST) & 2\,232 & 2\,441 $\pm$ 109 & 4,4 & 41 & 99 \\
+B (dedicada) & 207 & 281 $\pm$ 4 & 45,9 & 31 & 99 \\
+C (GraphQL) & 206 & 275 $\pm$ 6 & 46,6 & 41 & 99 \\
+C0 (sem opt.) & 396 & 508 $\pm$ 19 & 24,4 & 99 & 86 \\
+\hline
+\multicolumn{6}{@{}l}{\textit{50 utilizadores}} \\
+A (REST) & 11\,172 & 13\,792 $\pm$ 387 & 4,3 & 41 & 99 \\
+B (dedicada) & 1\,081 & 1\,194 $\pm$ 32 & 45,3 & 31 & 99 \\
+C (GraphQL) & 1\,052 & 1\,182 $\pm$ 51 & 46,2 & 41 & 99 \\
+C0 (sem opt.) & 1\,995 & 2\,284 $\pm$ 134 & 23,9 & 99 & 86 \\
+\hline
+\end{tabular}

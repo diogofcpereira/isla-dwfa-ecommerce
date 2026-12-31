@@ -1,9 +1,9 @@
-http://localhost:8000/api/v1/orders/
-  30 pedidos · requests, 1 em paralelo · parallel, HTTP [200]
-  resposta · response       5.4 kB
-  mediana · median         30.0 ms
-  p95                      34.5 ms
-  max                      37.2 ms
-  débito · throughput      32.7 req/s
-  servidor · server           5 queries, 9.5 ms na BD · in the DB
-| `GET /api/v1/orders/` | gestor | 5 | 9.5 | 30.0 | 34.5 |
+http://localhost/api/v1/orders/
+  100 pedidos · requests, 1 em paralelo · parallel, HTTP [200]
+  resposta · response       5.5 kB
+  mediana · median         22.7 ms
+  p95                      26.9 ms
+  max                      30.4 ms
+  débito · throughput      42.8 req/s
+  servidor · server           5 queries, 10.0 ms na BD · in the DB
+| `GET /api/v1/orders/` | gestor | 5 | 10.0 | 22.7 | 26.9 |

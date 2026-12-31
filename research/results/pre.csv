@@ -1,0 +1,4 @@
+step,requests,queries,db_ms,median_ms,p95_ms
+antes,100,5,128.0,140.7,164.7
+subquery,100,5,27.2,40.1,46.1
+indice,100,5,10.0,22.7,26.9
