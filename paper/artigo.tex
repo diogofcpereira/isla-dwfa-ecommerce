@@ -140,9 +140,9 @@ API Django do projeto DriveNow, com \NEncomendas{} encomendas, em ambiente de pr
 cenários com o mesmo peso: 10 e 50 utilizadores em simultâneo, com \NRuns{} execuções por
 variante. O GraphQL recebeu menos \BytesDezCvsA\,\% de bytes do que a REST por recursos e o seu
 p95 ficou \DifDezCvsA\,\% abaixo com 10 utilizadores e \DifCinqCvsA\,\% abaixo com 50. Em relação
-à REST dedicada, os bytes são equivalentes e a diferença de p95 é \SignifDezCvsB{} com 10
-utilizadores (\DifDezCvsB\,\% \SentidoDezCvsB) e \SignifCinqCvsB{} com 50 (\DifCinqCvsB\,\%
-\SentidoCinqCvsB). O ganho vem de pedir num só pedido os campos do ecrã, e não do GraphQL em si.
+à REST dedicada, os bytes são equivalentes e o p95 é praticamente o mesmo: \DifDezCvsB\,\%
+\SentidoDezCvsB{} com 10 utilizadores e \DifCinqCvsB\,\% \SentidoCinqCvsB{} com 50. O custo próprio do
+GraphQL só se vê sem fila, onde o seu p95 fica \DifUmCvsB\,\% acima. O ganho vem de pedir num só pedido os campos do ecrã, e não do GraphQL em si.
 Sem o optimizer, o mesmo GraphQL tem um p95 \RazaoDezCzerovsC{} vezes maior com 10 utilizadores.
 \end{abstract}
 
@@ -616,7 +616,9 @@ principais e na dimensão dos efeitos.
 
 Com 10 e com 50 utilizadores, um só pedido GraphQL carregou o ecrã das 20 encomendas com menos
 \BytesDezCvsA\,\% de bytes do que os 21 pedidos REST e com um p95 \DifDezCvsA\,\% e
-\DifCinqCvsA\,\% mais baixo. Um endpoint REST dedicado conseguiu o mesmo. O que conta é fazer um só
+\DifCinqCvsA\,\% mais baixo. Um endpoint REST dedicado conseguiu praticamente o mesmo: com carga,
+o p95 das duas variantes não difere mais de \DifDezCvsB\,\%, e o GraphQL só foi mais lento sem fila
+(\DifUmCvsB\,\%). O que conta é fazer um só
 pedido com os campos do ecrã; a tecnologia que o serve pesa pouco enquanto a base de dados for o
 limite, e o optimizer pesa mais do que a escolha entre REST e GraphQL. Para o DriveNow, a
 recomendação é a REST dedicada. Como trabalho futuro, falta medir com pausas entre ecrãs e chegadas
