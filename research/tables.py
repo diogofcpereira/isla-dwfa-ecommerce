@@ -194,6 +194,7 @@ def main():
         macros[f"Ecr{x}"] = num(s["screens_per_s"], 1)
         macros[f"UtilApi{x}"] = num(s["backend_cpu_pct"])
         macros[f"UtilBD{x}"] = num(s["db_cpu_pct"])
+        macros[f"CpuBD{x}"] = num(s["db_cpu_ms"], 1)
         # Lei de Little: débito × tempo do ecrã tem de dar, mais ou menos, os utilizadores.
         macros[f"Little{x}"] = num(float(s["screens_per_s"]) * float(s["p50_ms"]) / 1000)
         if s["wait_pct"]:

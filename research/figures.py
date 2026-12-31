@@ -16,11 +16,14 @@ Cada variante tem sempre a mesma cor e o mesmo marcador: lê-se também a preto 
 
 import argparse
 import csv
+import io
 import random
 import statistics
 from pathlib import Path
 
 import matplotlib
+import numpy as np
+from PIL import Image
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -64,8 +67,20 @@ def read(folder, name):
 
 
 def save(fig, folder, name):
-    fig.savefig(folder / name, dpi=300)
+    """Escreve a figura só se a imagem mudou.
+
+    A compressão do PNG depende do processador: noutro computador, os mesmos píxeis dão outros
+    bytes, e o git mostrava como alterada uma figura igual.
+    """
+    buffer = io.BytesIO()
+    fig.savefig(buffer, dpi=300)
     plt.close(fig)
+    path = folder / name
+    if path.exists():
+        with Image.open(path) as old, Image.open(buffer) as new:
+            if np.array_equal(np.asarray(old), np.asarray(new)):
+                return
+    path.write_bytes(buffer.getvalue())
 
 
 def mean_ci(values, seed=42):

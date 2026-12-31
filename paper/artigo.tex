@@ -66,7 +66,6 @@ a22605044}
 \newcommand{\kBListaB}{1,7}
 \newcommand{\JsonListaB}{4,9}
 \newcommand{\CpuListaB}{28}
-\newcommand{\BDListaC}{14}
 \newcommand{\PyListaC}{13}
 \newcommand{\kBListaC}{1,7}
 \newcommand{\CpuListaC}{32}
@@ -91,6 +90,8 @@ a22605044}
 \newcommand{\EsperaCinqB}{98}
 \newcommand{\PncCinqC}{1\,182}
 \newcommand{\EcrCinqC}{46,2}
+\newcommand{\MedDetB}{121}
+\newcommand{\MedDetC}{127}
 \newcommand{\MedUmB}{26}
 \newcommand{\MedUmC}{29}
 \newcommand{\BytesDezCvsA}{86,8}
@@ -368,7 +369,7 @@ são pequenas demais para o gzip.
 
 O padrão repete-se na base de dados. B e C fazem \QListaB{} queries por ecrã, A faz \QListaA{} e C0
 faz \QListaCzero: sem o optimizer, o N+1 que A tem no cliente passa para o servidor. Entre B e C, o
-tempo na base de dados é semelhante (\BDListaB{} e \BDListaC\,ms), mas C gasta mais tempo em Python
+tempo na base de dados é praticamente o mesmo (\BDListaB\,ms), mas C gasta mais tempo em Python
 (\PyListaC{} contra \PyListaB\,ms), o custo de interpretar a query e resolver os campos.
 
 \begin{table}[t]
@@ -479,7 +480,7 @@ de B com 10 utilizadores e \EsperaCinqB\,\% com 50. Sem fila, C fica \DifUmCvsB\
 No detalhe, A só precisa de \ReqDetA{} pedidos em média e a vantagem do pedido único diminui: C
 recebe menos \BytesDetCvsA\,\% de bytes do que A e o seu p95 fica \DifDetCvsA\,\% abaixo
 (IC \ICDetCvsA\,\%). C fica \DifDetCvsB\,\% \SentidoDetCvsB{} de B (IC \ICDetCvsB\,\%), uma diferença
-\SignifDetCvsB. A Fig.~\ref{fig:diferenca} reúne a comparação entre C e B nos quatro cenários e a
+\SignifDetCvsB, embora a sua mediana seja um pouco mais alta (\MedDetC{} contra \MedDetB\,ms). A Fig.~\ref{fig:diferenca} reúne a comparação entre C e B nos quatro cenários e a
 Tabela~\ref{tab:diferencas} traz todas as diferenças.
 
 \begin{figure}[t]
@@ -519,7 +520,8 @@ Detalhe, 10 ut. & C $-$ A & $-$214 & $-$54,3 & [$-$54,6; $-$53,9] \\
 A Tabela~\ref{tab:hipotese} aplica os limiares aos dois cenários principais e ao segundo ecrã. A
 resposta à pergunta de investigação é a mesma com 10 e com 50 utilizadores: um só pedido GraphQL
 carrega o ecrã com menos de metade dos bytes dos 21 pedidos REST, sem piorar o p95.
-% REVER: a frase anterior só é verdade se H1 e H2 derem "sim" com 10 e com 50 utilizadores.
+A H3 não se confirma em nenhum dos três: o custo previsto para o GraphQL só aparece no controlo sem
+fila, onde o p95 de C fica \DifUmCvsB\,\% acima do de B.
 
 \begin{table}[t]
 \caption{A hipótese, parte a parte, com os limiares fixados antes da corrida}
@@ -596,8 +598,10 @@ imperfeita do esforço.
 
 \textit{Validade interna.} O k6 corre na mesma máquina que os contentores e disputa-lhes o CPU. Os
 limites dos contentores, a rotação da ordem e as \NRuns{} repetições reduzem esse efeito, mas não o
-eliminam. As variantes foram escritas pela mesma equipa, que conhece melhor o DRF do que o
-Strawberry.
+eliminam. Algumas execuções das repetições 4 a 6 tiveram um p95 até cerca de 20\,\% acima do
+habitual, provavelmente por outra atividade da máquina. Nenhuma foi excluída; sem essas três
+repetições, as diferenças entre B e C nos dois cenários principais mantêm o sinal. As variantes foram
+escritas pela mesma equipa, que conhece melhor o DRF do que o Strawberry.
 
 \textit{Validade externa.} Mediu-se uma API, uma biblioteca de GraphQL e uma máquina. Os dados são
 sintéticos, com 1 ou 2 linhas por encomenda. A rede é local, sem latência: com a latência de uma
