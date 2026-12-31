@@ -19,9 +19,6 @@
 \title{Com 50 utilizadores em simultâneo, um só pedido GraphQL carrega o ecrã
 das 20 encomendas com menos de metade dos bytes dos 21 pedidos REST, sem piorar
 o p95?\\}
-% Título alternativo, com os dois cenários (recomendado: ver o guião, Passo 6):
-%\title{Um só pedido em vez de 21: REST por recursos, REST dedicada e GraphQL no ecrã de
-%encomendas de uma SPA, com 10 e com 50 utilizadores}
 %{\footnotesize \textsuperscript{*}Note: Sub-titles are not captured in Xplore and
 %should not be used}
 %\thanks{Identify applicable funding agency here. If none, delete this.}
@@ -76,12 +73,13 @@ a22605044}
 \newcommand{\EcrDezB}{45,9}
 \newcommand{\UtilApiDezB}{31}
 \newcommand{\UtilBDDezB}{99}
+\newcommand{\CpuBDDezB}{21,6}
 \newcommand{\LittleDezB}{10}
 \newcommand{\EsperaDezB}{88}
 \newcommand{\PncDezC}{275}
 \newcommand{\EcrDezC}{46,6}
 \newcommand{\UtilApiDezC}{41}
-\newcommand{\UtilBDDezC}{99}
+\newcommand{\CpuBDDezC}{21,3}
 \newcommand{\PncDezCzero}{508}
 \newcommand{\PncCinqA}{13\,792}
 \newcommand{\PncCinqB}{1\,194}
@@ -99,6 +97,7 @@ a22605044}
 \newcommand{\ICDezCvsA}{[$-$89,0; $-$88,5]}
 \newcommand{\BytesDezCvsB}{3,1}
 \newcommand{\DifDezCvsB}{2,1}
+\newcommand{\DmsDezCvsB}{6}
 \newcommand{\SentidoDezCvsB}{abaixo}
 \newcommand{\ICDezCvsB}{[$-$3,2; $-$0,9]}
 \newcommand{\SignifDezCvsB}{significativa}
@@ -161,7 +160,7 @@ faz, sem mudar de tecnologia.
 
 A decisão do projeto que este estudo resolve é a forma como a SPA deve obter os dados dos ecrãs
 que juntam vários recursos: manter a REST por recursos, acrescentar um endpoint REST por ecrã ou
-introduzir uma API GraphQL. A decisão está em aberto no código: no fim do terceiro marco, a lista
+introduzir uma API GraphQL. O problema ainda se vê no código: no fim do terceiro marco, a lista
 do gestor mostra ``cliente 1234'', o número, porque mostrar o nome com a API atual custaria os 20
 pedidos adicionais. A escolha deve assentar em medições na própria API, e não em resultados de
 outros sistemas.
@@ -546,22 +545,27 @@ H3: p95 de C 5 a 20\,\% acima do de B & não & não & não \\
 
 \subsection{De onde vem o ganho}
 A comparação entre A e C, sozinha, sugeria que o GraphQL é uma ordem de grandeza mais rápido. A
-variante B mostra que não: um endpoint REST com os mesmos campos obtém o mesmo resultado. O que
+variante B mostra que não: um endpoint REST com os mesmos campos obtém praticamente o mesmo
+resultado. O que
 separa A das outras é o número de idas ao servidor e o trabalho repetido em cada uma, porque cada
 pedido volta a autenticar, a verificar permissões e a abrir uma ligação à base de dados. Um ecrã de A
 gasta \CpuListaA\,ms de CPU, contra \CpuListaB\,ms de B. O detalhe confirma a leitura: com menos
 pedidos a evitar, o ganho é menor.
 
 \subsection{Porque é que a carga esconde o custo do GraphQL}
-% REVER: este parágrafo assume que C é mais lento do que B sem fila e que a diferença se dilui com
-% carga. Se a Fig. 3 mostrar outra coisa, usar o texto alternativo do guião (Passo 6).
-O custo próprio do GraphQL existe: sem carga, C gasta mais tempo em Python (Tabela~\ref{tab:ecra}) e
-o seu p95 fica acima do de B. Com 10 e com 50 utilizadores, essa diferença dilui-se. A
-Tabela~\ref{tab:carga} explica porquê: em B e em C, a base de dados usa \UtilBDDezB\,\% e
-\UtilBDDezC\,\% do seu CPU, enquanto a API usa \UtilApiDezB\,\% e \UtilApiDezC\,\%. O recurso que
-limita o débito é a base de dados, e as duas variantes pedem-lhe o mesmo trabalho. O tempo adicional
-em Python é gasto por processos que, de outro modo, estariam à espera. O resultado seria outro se o
-CPU da API fosse o limite, por exemplo com a página em cache ou com uma base de dados maior.
+O custo próprio do GraphQL existe. Sem fila, C gasta mais tempo em Python (Tabela~\ref{tab:ecra}) e o
+seu p95 fica \DifUmCvsB\,\% acima do de B, dentro do intervalo previsto na H3. Com carga, esse custo
+deixa de se ver: o p95 de C fica \DifDezCvsB\,\% \SentidoDezCvsB{} do de B com 10 utilizadores e
+\DifCinqCvsB\,\% \SentidoCinqCvsB{} com 50, e só a primeira diferença é significativa.
+
+A Tabela~\ref{tab:carga} explica porquê. Em B e em C, a base de dados está no limite, com
+\UtilBDDezB\,\% do seu CPU ocupado, enquanto a API usa \UtilApiDezB\,\% em B e \UtilApiDezC\,\% em C.
+O débito depende, por isso, do CPU que cada ecrã pede à base de dados, e o tempo adicional em Python é
+gasto por processos que, de outro modo, estariam à espera. C pede-lhe até um pouco menos:
+\CpuBDDezC\,ms por ecrã com 10 utilizadores, contra \CpuBDDezB\,ms de B. Uma causa provável é o
+optimizer, que lê só as colunas pedidas na query, enquanto B lê as linhas completas, mas o estudo não
+isolou esse efeito. O resultado seria outro se o CPU da API fosse o limite, por exemplo com a página
+em cache ou com mais CPU para a base de dados.
 
 Isto pode ajudar a conciliar conclusões opostas como as de~\cite{lawi2021}
 e~\cite{niswar2024}: um estudo que mede com o servidor saturado e outro que mede com um pedido de
@@ -578,11 +582,11 @@ teste funcional falhe. A variante C0 mede esse risco: \QListaCzero{} queries por
 \RazaoCinqCzerovsC{} vezes maior com 50 utilizadores.
 
 \subsection{A decisão para o projeto}
-Pela regra fixada no rascunho, quando B e C são equivalentes em bytes e em p95, decidem o CPU e as
-linhas de código. C gasta \CpuListaC\,ms de CPU por ecrã, contra \CpuListaB\,ms de B, e pede mais
-código para arrancar.
-% REVER: a regra do rascunho só se aplica se C e B forem equivalentes nos dois cenários principais.
-A recomendação para o DriveNow é, por isso, acrescentar endpoints REST dedicados aos poucos ecrãs que
+A regra fixada no rascunho diz que, se B e C forem equivalentes em bytes e em p95, decidem o CPU e as
+linhas de código. Com 50 utilizadores, são equivalentes. Com 10, C é mais rápido, mas a diferença é de
+\DmsDezCvsB\,ms num p95 de \PncDezB\,ms, pequena demais para justificar uma segunda API. Os outros dois
+critérios favorecem B: C gasta \CpuListaC\,ms de CPU por ecrã, contra \CpuListaB\,ms de B, e pede mais
+código para arrancar. A recomendação para o DriveNow é, por isso, acrescentar endpoints REST dedicados aos poucos ecrãs que
 juntam vários recursos, a começar pela lista de encomendas, que assim passa a mostrar o nome do
 cliente em vez do número. A API por recursos mantém-se para os outros ecrãs. O GraphQL volta a ser
 uma opção se aparecer um segundo cliente, como uma aplicação móvel, com necessidades de dados
@@ -635,7 +639,6 @@ Diogo Pereira: pré-condição e a sua medição em produção, variante B, corr
 Filipe Cardoso: variantes C e C0, segundo ecrã, testes de equivalência, linhas de código e Secções II
 e VII. Rúben Afonso: ambiente de medição, cenários do k6, CPU, análise, figuras e Secções IV e VI.
 Os três autores reviram o artigo completo.
-% REVER: tem de corresponder ao que cada um fez e aos commits de cada um.
 
 \section*{Declaração de IA}
 Foi usado o Claude (Anthropic) para preparar código das variantes e dos testes, os scripts de
