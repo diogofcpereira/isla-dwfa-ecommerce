@@ -74,11 +74,11 @@ Nenhum número do artigo é escrito à mão: em `paper/artigo.tex`, tudo o que e
 | | |
 |---|---|
 | Máquina | Portátil com Intel Core i7-12650H, 16 threads (`nproc`), 7,6 GiB de RAM no WSL2, Ubuntu 24.04.5 LTS |
-| Docker | Docker Engine 29.10.1, Compose v5.8.1 |
+| Docker | Docker Engine 29.10.2, Compose v5.8.1 |
 | Limites | backend 2 CPU / 1 GB, db 1 CPU / 1 GB (`compose.research.yaml`) |
 | k6 | v2.4.0, na mesma máquina, fora dos contentores |
 | Versões | Python 3.13, Django 5.2.18, DRF 3.18.3, strawberry-graphql-django 0.99.0, PostgreSQL 16, Gunicorn 27.0.1, Nginx 1.30 |
-| Execução | DATA-DA-CORRIDA, N = 20, 300 execuções intercaladas; `reproduce.py` em TEMPO-DA-CORRIDA |
+| Execução | 30/12/2026, N = 20, 300 execuções intercaladas; `reproduce.py` em 5 h 56 min |
 | Outras aplicações | fechadas; portátil ligado à corrente, suspensão desligada |
 
 ## Declaração de IA
